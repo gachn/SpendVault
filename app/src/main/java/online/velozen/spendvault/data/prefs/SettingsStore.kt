@@ -293,6 +293,21 @@ class SettingsStore(context: Context) {
         _lastBackupAt.value = epochMillis
     }
 
+    // Privacy & security toggles (SPEC §5.7 PRIV-5): AI parsing and pattern sharing.
+    private val privacySettings = PrivacySettings(object : BooleanPrefs {
+        override fun getBoolean(key: String, default: Boolean) = prefs.getBoolean(key, default)
+        override fun putBoolean(key: String, value: Boolean) { prefs.edit().putBoolean(key, value).apply() }
+    })
+    val privacy: StateFlow<PrivacyPrefs> = privacySettings.prefs
+
+    /** False = on-device patterns only; gates every AI call site via [AiConfigStore.isUsable]. */
+    fun aiParsingEnabled(): Boolean = privacySettings.aiParsingEnabled()
+    fun setAiParsingEnabled(enabled: Boolean) = privacySettings.setAiParsingEnabled(enabled)
+
+    /** False = never upload learned patterns to the shared library. */
+    fun sharePatternsEnabled(): Boolean = privacySettings.sharePatternsEnabled()
+    fun setSharePatternsEnabled(enabled: Boolean) = privacySettings.setSharePatternsEnabled(enabled)
+
     private companion object {
         const val KEY_THEME_MODE = "theme_mode"
         const val KEY_DYNAMIC_COLOR = "dynamic_color"

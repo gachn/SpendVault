@@ -26,7 +26,9 @@ class PatternSyncService(
 
         return try {
             // Phase 1: Upload high-quality local patterns to Firebase
-            val uploadResult = uploadHighQualityPatterns()
+            // Settings → "Share message patterns" off: never upload; downloads still happen.
+            val sharingAllowed = online.velozen.spendvault.data.prefs.SettingsStore(context).sharePatternsEnabled()
+            val uploadResult = if (sharingAllowed) uploadHighQualityPatterns() else UploadResult(0, 0)
             AppLog.d("PatternSync", "Uploaded ${uploadResult.uploaded} patterns to Firebase")
 
             // Phase 2: Download patterns for device senders

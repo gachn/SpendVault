@@ -106,6 +106,10 @@ import online.velozen.spendvault.SpendVaultApp
 import online.velozen.spendvault.ui.components.LocalPrimaryCurrency
 import online.velozen.spendvault.ui.components.TransactionDetailSheet
 import online.velozen.spendvault.ui.screens.AccountsScreen
+import online.velozen.spendvault.ui.screens.CreditCardsScreen
+import online.velozen.spendvault.ui.screens.PrivacyDataScreen
+import online.velozen.spendvault.ui.screens.SettingsHomeScreen
+import online.velozen.spendvault.ui.screens.SettingsSubScreen
 import online.velozen.spendvault.ui.screens.AnalyticsScreen
 import online.velozen.spendvault.ui.screens.BillsScreen
 import online.velozen.spendvault.ui.screens.BudgetsScreen
@@ -167,6 +171,19 @@ private const val ROUTE_DEBUG        = "debug"
 private const val ROUTE_MERCHANT     = "merchant"
 private const val ARG_MERCHANT       = "name"
 private const val ROUTE_ENTRY        = "entry"
+// P0-e finance re-skin routes.
+private const val ROUTE_CREDIT_CARDS = "credit_cards"
+private const val ROUTE_ACCOUNT      = "account"          // account/{key}: Accounts with one detail open
+private const val ROUTE_CARD         = "credit_card"      // credit_card/{key}: Credit cards with one detail open
+private const val ARG_ACCOUNT_KEY    = "accountKey"
+private const val ROUTE_SETTINGS_SUB = "settings/section" // settings/section/{name}: legacy settings groups
+private const val ARG_SETTINGS_SUB   = "section"
+private const val ROUTE_PRIVACY_DATA = "settings/privacy"
+
+/** Finance routes that draw their own LL2 header, so the shared top bar is hidden on them. */
+private val OWN_HEADER_ROUTES = setOf(
+    "dashboard", ROUTE_CREDIT_CARDS, "$ROUTE_CARD/{$ARG_ACCOUNT_KEY}", ROUTE_SETTINGS, ROUTE_PRIVACY_DATA,
+)
 private const val ARG_TXN_ID         = "txnId"
 
 @Composable
@@ -650,9 +667,7 @@ private fun MainScaffold(
     var pendingCategoryFilter by remember { mutableStateOf<Long?>(null) }
 
     val detailVm = viewModel<TransactionDetailViewModel>(factory = factory)
-    val reviewVm = viewModel<ReviewViewModel>(factory = factory)
-    val reviewState by reviewVm.state.collectAsState()
-    val pending = reviewState.unparsed.size + reviewState.duplicates.size
+    // Review queue is deferred in 2.0 (SPEC §10 P0-e): its route and code stay, but nothing links to it.
 
     val context = LocalContext.current
     val workInfos by remember(context) {
@@ -674,11 +689,7 @@ private fun MainScaffold(
     Scaffold(
         topBar = {
             if (!messagingRoute) Column {
-                LuminousTopBar(
-                    pending = pending,
-                    onNotificationsClick = {
-                        if (pending > 0) nav.navigate(ROUTE_REVIEW) { launchSingleTop = true }
-                    },
+                if (currentRoute !in OWN_HEADER_ROUTES) LuminousTopBar(
                     onSettingsClick = { nav.navigate(ROUTE_SETTINGS) { launchSingleTop = true } },
                     onToggleSmsQueueSection = onToggleSmsQueueSection,
                     showSmsQueueSection = showSmsQueueSection,
@@ -776,25 +787,28 @@ private fun MainScaffold(
                 onOpenSettings = { nav.navigate(ROUTE_SETTINGS) { launchSingleTop = true } },
             )
             composable(Dest.Home.route) {
-                Column(Modifier.fillMaxSize()) {
-                FinanceShortcuts { dest -> nav.navigate(dest.route) { launchSingleTop = true } }
-                Box(Modifier.weight(1f)) {
                 DashboardScreen(
                     vm = viewModel<DashboardViewModel>(factory = factory),
                     budgetVm = viewModel<BudgetsViewModel>(factory = factory),
+                    accountsVm = viewModel<AccountsViewModel>(factory = factory),
+                    billsVm = viewModel<BillsViewModel>(factory = factory),
                     onTransactionClick = { onSelectedChanged(it) },
                     onOpenBills = { nav.navigate(ROUTE_BILLS) { launchSingleTop = true } },
                     onOpenSubscriptions = { nav.navigate(ROUTE_SUBSCRIPTIONS) { launchSingleTop = true } },
-                    onViewAll = { navigateToTab(nav, Dest.History) },
+                    onViewAll = { nav.navigate(Dest.History.route) { launchSingleTop = true } },
+                    onOpenAccounts = { nav.navigate(Dest.Accounts.route) { launchSingleTop = true } },
+                    onOpenAccount = { key -> nav.navigate("$ROUTE_ACCOUNT/${Uri.encode(key)}") { launchSingleTop = true } },
+                    onOpenCreditCards = { nav.navigate(ROUTE_CREDIT_CARDS) { launchSingleTop = true } },
+                    onOpenCard = { key -> nav.navigate("$ROUTE_CARD/${Uri.encode(key)}") { launchSingleTop = true } },
+                    onOpenBudgets = { nav.navigate(Dest.Budgets.route) { launchSingleTop = true } },
+                    onOpenGoals = { nav.navigate(ROUTE_GOALS) { launchSingleTop = true } },
+                    onOpenInsights = { navigateToTab(nav, Dest.Insights) },
+                    onOpenSettings = { nav.navigate(ROUTE_SETTINGS) { launchSingleTop = true } },
                 )
-                }
-                }
             }
             composable(Dest.History.route) {
                 TransactionsScreen(
                     vm = viewModel<TransactionsViewModel>(factory = factory),
-                    pendingReviewCount = pending,
-                    onOpenReview = { nav.navigate(ROUTE_REVIEW) { launchSingleTop = true } },
                     onTransactionClick = { onSelectedChanged(it) },
                     onEditTransaction = { nav.navigate("$ROUTE_ENTRY/${it.id}") { launchSingleTop = true } },
                     initialCategoryId = pendingCategoryFilter,
@@ -825,7 +839,40 @@ private fun MainScaffold(
                 SubscriptionsScreen(viewModel<SubscriptionsViewModel>(factory = factory))
             }
             composable(Dest.Accounts.route) {
-                AccountsScreen(viewModel<AccountsViewModel>(factory = factory), onTransactionClick = { onSelectedChanged(it) })
+                AccountsScreen(
+                    viewModel<AccountsViewModel>(factory = factory),
+                    onTransactionClick = { onSelectedChanged(it) },
+                    onOpenCreditCards = { nav.navigate(ROUTE_CREDIT_CARDS) { launchSingleTop = true } },
+                )
+            }
+            composable(
+                route = "$ROUTE_ACCOUNT/{$ARG_ACCOUNT_KEY}",
+                arguments = listOf(navArgument(ARG_ACCOUNT_KEY) { type = NavType.StringType }),
+            ) { entry ->
+                AccountsScreen(
+                    viewModel<AccountsViewModel>(factory = factory),
+                    onTransactionClick = { onSelectedChanged(it) },
+                    onOpenCreditCards = { nav.navigate(ROUTE_CREDIT_CARDS) { launchSingleTop = true } },
+                    initialOpenKey = entry.arguments?.getString(ARG_ACCOUNT_KEY),
+                )
+            }
+            composable(ROUTE_CREDIT_CARDS) {
+                CreditCardsScreen(
+                    viewModel<AccountsViewModel>(factory = factory),
+                    onBack = { nav.popBackStack() },
+                    onTransactionClick = { onSelectedChanged(it) },
+                )
+            }
+            composable(
+                route = "$ROUTE_CARD/{$ARG_ACCOUNT_KEY}",
+                arguments = listOf(navArgument(ARG_ACCOUNT_KEY) { type = NavType.StringType }),
+            ) { entry ->
+                CreditCardsScreen(
+                    viewModel<AccountsViewModel>(factory = factory),
+                    onBack = { nav.popBackStack() },
+                    onTransactionClick = { onSelectedChanged(it) },
+                    initialOpenKey = entry.arguments?.getString(ARG_ACCOUNT_KEY),
+                )
             }
             composable(ROUTE_CATEGORIES) {
                 CategoriesScreen(
@@ -834,8 +881,29 @@ private fun MainScaffold(
                 )
             }
             composable(ROUTE_SETTINGS) {
+                SettingsHomeScreen(
+                    vm = viewModel<SettingsViewModel>(factory = factory),
+                    onBack = { nav.popBackStack() },
+                    // OTP settings screen is owned by P0-c; until it lands this opens the OTPs tab.
+                    onOpenOtpSettings = { navigateToTab(nav, Dest.Otps) },
+                    onOpenSpamFilter = { nav.navigate(MessagingRoutes.SPAM) { launchSingleTop = true } },
+                    onOpenCategories = { nav.navigate(ROUTE_CATEGORIES) { launchSingleTop = true } },
+                    onOpenSection = { sub -> nav.navigate("$ROUTE_SETTINGS_SUB/${sub.route}") { launchSingleTop = true } },
+                    onOpenPrivacyData = { nav.navigate(ROUTE_PRIVACY_DATA) { launchSingleTop = true } },
+                )
+            }
+            composable(ROUTE_PRIVACY_DATA) {
+                PrivacyDataScreen(viewModel<SettingsViewModel>(factory = factory), onBack = { nav.popBackStack() })
+            }
+            composable(
+                route = "$ROUTE_SETTINGS_SUB/{$ARG_SETTINGS_SUB}",
+                arguments = listOf(navArgument(ARG_SETTINGS_SUB) { type = NavType.StringType }),
+            ) { entry ->
+                val sub = SettingsSubScreen.fromRoute(entry.arguments?.getString(ARG_SETTINGS_SUB))
                 SettingsScreen(
                     vm = viewModel<SettingsViewModel>(factory = factory),
+                    sections = sub.sections,
+                    title = sub.title,
                     onBack = { nav.popBackStack() },
                     onOpenMerchants = { nav.navigate(ROUTE_MERCHANTS) { launchSingleTop = true } },
                     onOpenGoals = { nav.navigate(ROUTE_GOALS) { launchSingleTop = true } },
@@ -934,8 +1002,6 @@ private fun navigateToTab(nav: androidx.navigation.NavController, dest: Dest) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun LuminousTopBar(
-    pending: Int,
-    onNotificationsClick: () -> Unit,
     onSettingsClick: () -> Unit,
     onToggleSmsQueueSection: () -> Unit = {},
     showSmsQueueSection: Boolean = true,
@@ -966,7 +1032,7 @@ private fun LuminousTopBar(
                 horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
             ) {
                 Text(
-                    "SpendLens",
+                    "SpendVault",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary,
@@ -974,20 +1040,6 @@ private fun LuminousTopBar(
             }
         },
         actions = {
-            IconButton(onClick = onNotificationsClick) {
-                BadgedBox(badge = {
-                    if (pending > 0) Badge(
-                        containerColor = MaterialTheme.colorScheme.secondary,
-                        contentColor = MaterialTheme.colorScheme.onSecondary,
-                    ) { Text("$pending") }
-                }) {
-                    Icon(
-                        Icons.Filled.Notifications,
-                        contentDescription = "Notifications",
-                        tint = MaterialTheme.colorScheme.primary,
-                    )
-                }
-            }
             IconButton(onClick = onToggleSmsQueueSection) {
                 Icon(
                     if (showSmsQueueSection) Icons.Filled.Notifications else Icons.Filled.Close,
@@ -1066,19 +1118,3 @@ private data class DetectedPatternSingle(
     val rawJson: String
 )
 
-/** Finance sub-sections that left the bottom bar when Messages became the home tab (SPEC §4.1). */
-@Composable
-private fun FinanceShortcuts(onOpen: (Dest) -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        listOf(Dest.History, Dest.Accounts, Dest.Budgets).forEach { dest ->
-            AssistChip(
-                onClick = { onOpen(dest) },
-                label = { Text(dest.label) },
-                leadingIcon = { Icon(dest.icon, contentDescription = null, modifier = Modifier.size(18.dp)) },
-            )
-        }
-    }
-}

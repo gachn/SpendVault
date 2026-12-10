@@ -129,7 +129,12 @@ fun TransactionDetailSheet(
 
     val isDebit = current.direction == "DEBIT"
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState()) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(),
+        shape = online.velozen.spendvault.ui.theme.LL2.RadiusSheet,
+        containerColor = online.velozen.spendvault.ui.theme.LL2.Surface1,
+    ) {
         Column(
             Modifier
                 .fillMaxWidth()

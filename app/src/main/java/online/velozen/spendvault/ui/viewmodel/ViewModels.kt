@@ -1018,6 +1018,20 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
 
     fun setGracePeriod(seconds: Int) = container.settingsStore.setGracePeriodSec(seconds)
 
+    // ----- Privacy & security (SPEC §5.7 PRIV-5) -----
+
+    val privacy: StateFlow<online.velozen.spendvault.data.prefs.PrivacyPrefs> = container.settingsStore.privacy
+
+    /** Off = on-device patterns only: [AiConfigStore.isUsable] returns false, so AI workers skip. */
+    fun setAiParsingEnabled(enabled: Boolean) = container.settingsStore.setAiParsingEnabled(enabled)
+
+    fun setSharePatternsEnabled(enabled: Boolean) = container.settingsStore.setSharePatternsEnabled(enabled)
+
+    /** Default-SMS-app role state for the Settings "Default SMS app" row. */
+    fun isDefaultSmsApp(): Boolean = container.smsRoleManager.isRoleHeld()
+
+    fun defaultSmsRoleIntent(): android.content.Intent? = container.smsRoleManager.createRequestRoleIntent()
+
     // ----- SMS Filtering -----
 
     val smsFilter: StateFlow<online.velozen.spendvault.data.prefs.SmsFilterPrefs> = container.settingsStore.smsFilter
