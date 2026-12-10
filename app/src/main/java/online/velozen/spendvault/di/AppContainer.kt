@@ -51,7 +51,7 @@ class AppContainer(context: Context) {
     val planStore by lazy { PlanStore(appContext) }
 
     /** AI flag, model slug and (encrypted) API-key override for the OpenRouter-backed flows. */
-    val aiConfigStore by lazy { AiConfigStore(appContext, planStore) }
+    val aiConfigStore by lazy { AiConfigStore(appContext, planStore) { settingsStore.aiParsingEnabled() } }
 
     /** Cache for the Premium AI monthly spending recap shown on the Dashboard. */
     val insightsStore by lazy { online.velozen.spendvault.data.prefs.InsightsStore(appContext) }

@@ -44,9 +44,10 @@ fun ProGlassCard(
     
     Surface(
         modifier = cardModifier,
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.8f),
-        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+        // LL2 card: Surface1, radius 18, hairline outline (SPEC §7).
+        shape = online.velozen.spendvault.ui.theme.LL2.RadiusCard,
+        color = online.velozen.spendvault.ui.theme.LL2.Surface1,
+        border = BorderStroke(1.dp, online.velozen.spendvault.ui.theme.LL2.Outline),
     ) {
         Box(Modifier.padding(16.dp)) { content() }
     }

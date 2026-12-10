@@ -35,7 +35,12 @@ data class AiPrefs(
  *
  * Resolution rules (BuildConfig default, Settings override) live in the pure, unit-tested [AiConfig].
  */
-class AiConfigStore(context: Context, private val planStore: PlanStore) {
+class AiConfigStore(
+    context: Context,
+    private val planStore: PlanStore,
+    /** Settings → Privacy & security "AI parsing" toggle (SPEC §5.7). Off = on-device patterns only. */
+    private val aiParsingAllowed: () -> Boolean = { true },
+) {
 
     private val appContext = context.applicationContext
     private val remoteConfig = RemoteConfigManager.getInstance()
@@ -98,9 +103,11 @@ class AiConfigStore(context: Context, private val planStore: PlanStore) {
      * True only on the Premium plan, with AI enabled and a usable key — the single gate every AI
      * call site checks before reaching the network. On the Free plan this is always false, so
      * every AI-backed flow (pattern learning, categorisation, sender/promo classification) falls
-     * back to its on-device heuristic — no AI call is ever made.
+     * back to its on-device heuristic — no AI call is ever made. The user's "AI parsing" privacy
+     * toggle switches it off on any plan.
      */
-    fun isUsable(): Boolean = planStore.isPremium() && isEnabled() && effectiveKey() != null
+    fun isUsable(): Boolean =
+        aiParsingAllowed() && planStore.isPremium() && isEnabled() && effectiveKey() != null
 
     private fun overrideKey(): String? = securePrefs.getString(KEY_API_KEY, null)
 

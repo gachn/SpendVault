@@ -68,6 +68,7 @@ import online.velozen.spendvault.ui.components.SectionHeader
 import online.velozen.spendvault.ui.components.SummaryStat
 import online.velozen.spendvault.ui.components.TransactionRow
 import online.velozen.spendvault.ui.theme.BankBranding
+import online.velozen.spendvault.ui.theme.LL2
 import online.velozen.spendvault.ui.theme.SpendVaultTheme
 import online.velozen.spendvault.ui.util.Dates
 import online.velozen.spendvault.ui.util.Money
@@ -75,10 +76,16 @@ import online.velozen.spendvault.ui.viewmodel.AccountSummary
 import online.velozen.spendvault.ui.viewmodel.AccountsViewModel
 
 @Composable
-fun AccountsScreen(vm: AccountsViewModel, onTransactionClick: (TransactionEntity) -> Unit = {}) {
+fun AccountsScreen(
+    vm: AccountsViewModel,
+    onTransactionClick: (TransactionEntity) -> Unit = {},
+    /** Opens the separate Credit cards screen (P0-e: Accounts lists bank accounts only). */
+    onOpenCreditCards: () -> Unit = {},
+    /** Pre-opens one account's detail (deep link from a Finance-home tile). */
+    initialOpenKey: String? = null,
+) {
     val state by vm.state.collectAsState()
-    val primaryCurrency = LocalPrimaryCurrency.current
-    var openKey by remember { mutableStateOf<String?>(null) }
+    var openKey by remember(initialOpenKey) { mutableStateOf(initialOpenKey) }
     var showEmpty by remember { mutableStateOf(false) }
     val open = openKey?.let { key ->
         (state.bankAccounts + state.cards).firstOrNull { it.accountKey == key }
@@ -100,13 +107,11 @@ fun AccountsScreen(vm: AccountsViewModel, onTransactionClick: (TransactionEntity
     }
 
     val banks = if (showEmpty) state.bankAccounts else state.bankAccounts.filter { it.hasActivity }
-    val cards = if (showEmpty) state.cards else state.cards.filter { it.hasActivity }
-    val hiddenCount = (state.bankAccounts.count { !it.hasActivity }) + (state.cards.count { !it.hasActivity })
+    val hiddenCount = state.bankAccounts.count { !it.hasActivity }
 
-    var showAllBanks by remember { mutableStateOf(false) }
-    var showAllCards by remember { mutableStateOf(false) }
+    var showAllBanks by remember { mutableStateOf(true) }
 
-    if (banks.isEmpty() && cards.isEmpty()) {
+    if (banks.isEmpty()) {
         Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
             Row(
                 Modifier.fillMaxWidth().padding(vertical = 8.dp),
@@ -116,8 +121,9 @@ fun AccountsScreen(vm: AccountsViewModel, onTransactionClick: (TransactionEntity
                 Text("Debit by month", style = MaterialTheme.typography.titleMedium)
                 MonthDropdown(state.selectedMonth, state.months, vm::setMonth)
             }
+            if (state.cards.isNotEmpty()) CreditCardsLinkRow(state.cards, onOpenCreditCards)
             EmptyHint(
-                if (state.bankAccounts.isEmpty() && state.cards.isEmpty()) {
+                if (state.bankAccounts.isEmpty()) {
                     "No accounts yet. They appear once transactions are parsed."
                 } else {
                     "No account activity in ${Dates.label(state.selectedMonth)}."
@@ -151,7 +157,7 @@ fun AccountsScreen(vm: AccountsViewModel, onTransactionClick: (TransactionEntity
         item {
             NetLiquidBalanceCard(
                 bankAccounts = state.bankAccounts,
-                cards = state.cards,
+                cards = emptyList(),
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
         }
@@ -174,27 +180,10 @@ fun AccountsScreen(vm: AccountsViewModel, onTransactionClick: (TransactionEntity
                 }
             }
         }
-        if (cards.isNotEmpty()) {
+        if (state.cards.isNotEmpty()) {
             item {
-                AccountCarouselSection(
-                    title = "Credit cards",
-                    count = cards.size,
-                    expanded = showAllCards,
-                    onToggle = { showAllCards = !showAllCards },
-                    cardWidth = 264.dp,
-                    items = cards,
-                ) { acct, mod ->
-                    CreditCardRow(
-                        acct = acct,
-                        modifier = mod,
-                        onClick = { openKey = acct.accountKey },
-                        onRename = { vm.setAccountName(acct.accountKey, it) },
-                    )
-                }
+                CreditCardsLinkRow(state.cards, onOpenCreditCards, Modifier.padding(horizontal = 16.dp))
             }
-        }
-        smartInsight(state.cards, primaryCurrency)?.let { insight ->
-            item { SmartInsightModule(insight, modifier = Modifier.padding(horizontal = 16.dp)) }
         }
         item { Spacer(Modifier.height(24.dp)) }
     }
@@ -451,7 +440,7 @@ private fun BankAccountRow(
 // ---------------------------------------------------------------------------
 
 @Composable
-private fun CreditCardRow(
+internal fun CreditCardRow(
     acct: AccountSummary,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
@@ -653,9 +642,9 @@ private fun CreditCardRow(
 // Smart Insight — gradient-border AI module (mock: Smart Suggestion)
 // ---------------------------------------------------------------------------
 
-private data class Insight(val text: String)
+internal data class Insight(val text: String)
 
-private fun smartInsight(cards: List<AccountSummary>, primaryCurrency: String): Insight? {
+internal fun smartInsight(cards: List<AccountSummary>, primaryCurrency: String): Insight? {
     val due = cards.filter { it.billTotalDueMinor != null && it.billDueDate != null }
         .maxByOrNull { it.billTotalDueMinor!! } ?: return null
     return Insight(
@@ -666,7 +655,7 @@ private fun smartInsight(cards: List<AccountSummary>, primaryCurrency: String): 
 }
 
 @Composable
-private fun SmartInsightModule(insight: Insight, modifier: Modifier = Modifier) {
+internal fun SmartInsightModule(insight: Insight, modifier: Modifier = Modifier) {
     Box(
         modifier
             .fillMaxWidth()
@@ -722,7 +711,7 @@ private fun SmartInsightModule(insight: Insight, modifier: Modifier = Modifier) 
 }
 
 @Composable
-private fun AccountDetail(
+internal fun AccountDetail(
     account: AccountSummary,
     monthLabel: String,
     categories: Map<Long, CategoryEntity>,
@@ -1134,4 +1123,40 @@ private fun RecordPaymentDialog(
             TextButton(onClick = onDismiss) { Text("Cancel") }
         },
     )
+}
+
+/** Row on the Accounts screen that links to the separate Credit cards screen. */
+@Composable
+private fun CreditCardsLinkRow(
+    cards: List<AccountSummary>,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val primaryCurrency = LocalPrimaryCurrency.current
+    val summary = online.velozen.spendvault.ui.viewmodel.CreditCardSummary.from(cards)
+    Row(
+        modifier
+            .fillMaxWidth()
+            .clip(LL2.RadiusCard)
+            .background(LL2.Surface1)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(
+            Modifier.size(36.dp).clip(LL2.RadiusChip).background(LL2.Surface2),
+            contentAlignment = Alignment.Center,
+        ) { Icon(Icons.Filled.CreditCard, contentDescription = null, tint = LL2.Primary, modifier = Modifier.size(20.dp)) }
+        Column(Modifier.weight(1f)) {
+            Text("Credit cards", color = LL2.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text(
+                "${summary.count} card${if (summary.count == 1) "" else "s"} · " +
+                    Money.format(summary.totalOutstandingMinor, primaryCurrency) + " outstanding",
+                color = LL2.TextMuted,
+                fontSize = 12.sp,
+            )
+        }
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Open credit cards", tint = LL2.TextMuted)
+    }
 }
