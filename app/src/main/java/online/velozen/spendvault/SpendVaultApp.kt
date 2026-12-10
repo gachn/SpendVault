@@ -42,6 +42,9 @@ class SpendVaultApp : Application() {
         online.velozen.spendvault.work.MerchantConsolidationWorker.schedule(this)
         
         setupDebugAnalyticsSync()
+        // 2.0 messaging: Telephony mirror (observer + initial/incremental sync) when SMS access exists.
+        runCatching { container.startMessagingSync() }
+            .onFailure { AppLog.e("SpendVaultApp: messaging sync start failed", throwable = it) }
         
         appScope.launch {
             container.seed()

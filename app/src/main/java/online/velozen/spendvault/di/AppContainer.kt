@@ -162,6 +162,68 @@ class AppContainer(context: Context) {
 
     val smsImporter: SmsImporter by lazy { SmsImporter(appContext, smsProcessor) }
 
+    // ---- SpendVault 2.0 messaging (docs/revamp/SPEC.md §8) ----
+
+    /** Default-SMS-role state (Full / Companion / None). Refresh on every Activity resume. */
+    val smsRoleManager by lazy { online.velozen.spendvault.sms.role.DefaultSmsRoleManager(appContext) }
+
+    val messageRepository by lazy { online.velozen.spendvault.messaging.MessageRepository(database) }
+
+    val messagingSyncStore by lazy { online.velozen.spendvault.sms.sync.MessagingSyncStore(appContext) }
+
+    /** Watches content://sms → incremental TelephonySyncWorker. Registered by SpendVaultApp. */
+    val smsContentObserver by lazy { online.velozen.spendvault.sms.sync.SmsContentObserver(appContext) }
+
+    val telephonyProviderWriter by lazy { online.velozen.spendvault.sms.deliver.TelephonyProviderWriter(appContext) }
+
+    val smsSender by lazy {
+        online.velozen.spendvault.sms.send.SmsSender(appContext, messageRepository, telephonyProviderWriter, smsRoleManager)
+    }
+
+    /**
+     * OTP step of the incoming pipeline. HOOK POINT for the otp/ package: replace NONE with the
+     * OtpDetector-backed implementation of [online.velozen.spendvault.messaging.OtpMessageHook].
+     */
+    val otpMessageHook: online.velozen.spendvault.messaging.OtpMessageHook by lazy {
+        online.velozen.spendvault.messaging.OtpMessageHook.NONE
+    }
+
+    /**
+     * Smart-inbox step of the incoming pipeline. HOOK POINT for the inbox/ package: replace NONE
+     * with the InboxClassifier-backed [online.velozen.spendvault.messaging.InboxClassifierHook].
+     */
+    val inboxClassifierHook: online.velozen.spendvault.messaging.InboxClassifierHook by lazy {
+        online.velozen.spendvault.messaging.InboxClassifierHook.NONE
+    }
+
+    /** SMS_DELIVER / SMS_RECEIVED → provider → messages → OTP → classifier → SmsProcessor. */
+    val incomingMessagePipeline by lazy {
+        online.velozen.spendvault.messaging.IncomingMessagePipeline(
+            repository = messageRepository,
+            providerWriter = telephonyProviderWriter,
+            otpHook = { otpMessageHook },
+            classifierHook = { inboxClassifierHook },
+            enqueueFinance = { address, body, ts ->
+                online.velozen.spendvault.work.SmsSyncWorker.enqueueSingle(appContext, address, body, ts)
+            },
+        )
+    }
+
+    /**
+     * Starts the Telephony mirror when SMS access exists: registers the content observer and runs
+     * the initial import once (later launches run an incremental catch-up). Safe to call
+     * repeatedly — e.g. on app start and whenever [smsRoleManager] reports a mode change.
+     */
+    fun startMessagingSync() {
+        if (!online.velozen.spendvault.sms.sync.TelephonySyncWorker.hasReadSms(appContext)) return
+        smsContentObserver.register()
+        if (messagingSyncStore.isInitialSyncDone()) {
+            online.velozen.spendvault.sms.sync.TelephonySyncWorker.enqueueIncremental(appContext)
+        } else {
+            online.velozen.spendvault.sms.sync.TelephonySyncWorker.enqueueFull(appContext)
+        }
+    }
+
     /** AI fallback that categorises transactions no keyword rule could classify. */
     val aiCategorizer: online.velozen.spendvault.ai.AiCategorizer by lazy { online.velozen.spendvault.ai.AiCategorizer(this) }
 

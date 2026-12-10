@@ -34,6 +34,8 @@ class SmsSyncWorker(
                     container.smsImporter.importAll(since = since) { done, total ->
                         setProgress(workDataOf(KEY_DONE to done, KEY_TOTAL to total))
                     }
+                    // Link the 2.0 message store to freshly imported raw_sms / transactions.
+                    runCatching { container.messageRepository.linkFinance() }
                     // Backfill balances on rows parsed before balance enrichment existed, and
                     // capture standalone balance-notification snapshots from the full history.
                     container.smsProcessor.backfillBalances()
@@ -61,6 +63,12 @@ class SmsSyncWorker(
                 val ts = inputData.getLong(KEY_TS, System.currentTimeMillis())
                 runCatching { container.smsProcessor.process(SmsMessage(sender, body, ts)) }
                     .onSuccess { txn ->
+                        // Link the stored message (if any) to its raw_sms / transaction rows.
+                        runCatching {
+                            container.messageRepository.linkFinance(
+                                online.velozen.spendvault.data.Hashing.contentHash(sender, body),
+                            )
+                        }
                         txn?.let {
                             TransactionNotifier.notify(applicationContext, it)
                             container.savingsGoalRepository.onCreditCommitted(applicationContext, it)
