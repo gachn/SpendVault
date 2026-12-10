@@ -21,6 +21,9 @@ data class AccountSender(val accountKey: String, val sender: String)
 
 @Dao
 interface RawSmsDao {
+    @Query("SELECT DISTINCT sender FROM raw_sms")
+    suspend fun distinctSenders(): List<String>
+
     /** Insert ignoring duplicates (unique contentHash). Returns rowId, or -1 if already present. */
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertIgnore(raw: RawSmsEntity): Long
@@ -609,12 +612,36 @@ interface PatternDao {
     @Query("DELETE FROM sms_patterns")
     suspend fun clear()
 
-    @Query("SELECT DISTINCT senderRegex FROM sms_patterns WHERE senderRegex IS NOT NULL")
-    suspend fun getAllSenders(): List<String>
+    /** Installed shared-pack version per sender key. */
+    @Query(
+        "SELECT senderKey, MAX(cloudVersion) AS version FROM sms_patterns " +
+            "WHERE source = 'CLOUD' AND senderKey IS NOT NULL AND cloudVersion IS NOT NULL GROUP BY senderKey",
+    )
+    suspend fun cloudPackVersions(): List<CloudPackVersion>
 
-    @Query("SELECT * FROM sms_patterns WHERE bodyRegex = :bodyRegex LIMIT 1")
-    suspend fun findByBodyRegex(bodyRegex: String): SmsPatternEntity?
+    @Query("SELECT * FROM sms_patterns WHERE source = 'CLOUD' AND senderKey = :senderKey")
+    suspend fun cloudPack(senderKey: String): List<SmsPatternEntity>
+
+    @Query("DELETE FROM sms_patterns WHERE source = 'CLOUD' AND senderKey = :senderKey")
+    suspend fun deleteCloudPack(senderKey: String)
+
+    /** Learned rows that kept a masked template: the only ones that may be shared. */
+    @Query("SELECT * FROM sms_patterns WHERE template IS NOT NULL AND source IN ('HEURISTIC', 'AI')")
+    suspend fun withTemplate(): List<SmsPatternEntity>
+
+    /**
+     * Swap a sender's shared pack for [rows] in one transaction. A pattern the user disabled stays
+     * disabled when the same regex comes back in the new version. Returns the new row ids.
+     */
+    @Transaction
+    suspend fun replaceCloudPack(senderKey: String, rows: List<SmsPatternEntity>): List<Long> {
+        val disabled = cloudPack(senderKey).filter { !it.enabled }.map { it.bodyRegex }.toSet()
+        deleteCloudPack(senderKey)
+        return rows.map { insert(if (it.bodyRegex in disabled) it.copy(enabled = false) else it) }
+    }
 }
+
+data class CloudPackVersion(val senderKey: String, val version: Int)
 
 @Dao
 interface CategoryDao {

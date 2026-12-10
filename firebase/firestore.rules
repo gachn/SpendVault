@@ -1,0 +1,34 @@
+rules_version = '2';
+
+// Pattern registry. The app only ever creates one vote per install per template:
+//   pattern_submissions/{templateId}/votes/{installId}
+// Nothing is readable from clients; the GitHub Actions validator reads with the Admin SDK
+// (which bypasses rules), promotes templates with enough distinct votes, and publishes the
+// static packs to Hosting under /packs/<COUNTRY>/.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    match /pattern_submissions/{templateId}/votes/{installId} {
+      allow create: if templateId.matches('^[0-9a-f]{64}$')
+        && installId.matches('^[0-9a-f-]{36}$')
+        && request.resource.data.keys().hasOnly(['format', 'country', 'sender', 'template', 'fields', 'createdAt'])
+        && request.resource.data.keys().hasAll(['format', 'country', 'sender', 'template', 'fields', 'createdAt'])
+        && request.resource.data.format == 1
+        && request.resource.data.country is string && request.resource.data.country.matches('^[A-Z]{2}$')
+        && request.resource.data.sender is string && request.resource.data.sender.matches('^[A-Z0-9]{3,11}$')
+        && request.resource.data.template is string
+        && request.resource.data.template.size() <= 640
+        // Same guarantee the app enforces: no run of 4+ digits and no '@' (PRIV-1).
+        && !request.resource.data.template.matches('.*[0-9]{4,}.*')
+        && !request.resource.data.template.matches('.*@.*')
+        && request.resource.data.fields is map
+        && request.resource.data.fields.size() <= 6
+        && request.resource.data.createdAt == request.time;
+      allow read, update, delete: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

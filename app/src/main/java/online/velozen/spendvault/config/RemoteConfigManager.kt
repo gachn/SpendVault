@@ -23,6 +23,7 @@ class RemoteConfigManager {
         private const val KEY_AI_MAX_ITEMS_PER_BATCH = "ai_max_items_per_batch"
         private const val KEY_FIREBASE_SYNC_THRESHOLD = "firebase_sync_threshold"
         private const val KEY_DEBUG_ANALYTICS_SYNC_PERIOD_HOURS = "debug_analytics_sync_period_hours"
+        private const val KEY_PATTERN_PACK_BASE_URL = "pattern_pack_base_url"
         
         private const val DEFAULT_CACHE_EXPIRATION_SECONDS = 3600L
         private const val DEFAULT_DEBUG_INFO_ENABLED = false
@@ -70,7 +71,8 @@ class RemoteConfigManager {
             KEY_AI_CONCURRENT_REQUESTS to DEFAULT_AI_CONCURRENT_REQUESTS,
             KEY_AI_MAX_ITEMS_PER_BATCH to DEFAULT_AI_MAX_ITEMS_PER_BATCH,
             KEY_FIREBASE_SYNC_THRESHOLD to DEFAULT_FIREBASE_SYNC_THRESHOLD,
-            KEY_DEBUG_ANALYTICS_SYNC_PERIOD_HOURS to DEFAULT_DEBUG_ANALYTICS_SYNC_PERIOD_HOURS
+            KEY_DEBUG_ANALYTICS_SYNC_PERIOD_HOURS to DEFAULT_DEBUG_ANALYTICS_SYNC_PERIOD_HOURS,
+            KEY_PATTERN_PACK_BASE_URL to online.velozen.spendvault.sync.HttpPackSource.DEFAULT_BASE_URL,
         )
         remoteConfig.setDefaultsAsync(defaults)
         
@@ -116,6 +118,12 @@ class RemoteConfigManager {
         return remoteConfig.getLong(KEY_FIREBASE_SYNC_THRESHOLD).toInt().coerceIn(10, 100)
     }
     
+    /** Base URL of the shared pattern packs; https only, otherwise the built-in default. */
+    fun getPatternPackBaseUrl(): String =
+        remoteConfig.getString(KEY_PATTERN_PACK_BASE_URL).trim().trimEnd('/')
+            .takeIf { it.startsWith("https://") }
+            ?: online.velozen.spendvault.sync.HttpPackSource.DEFAULT_BASE_URL
+
     fun getDebugAnalyticsSyncPeriodHours(): Long {
         return remoteConfig.getLong(KEY_DEBUG_ANALYTICS_SYNC_PERIOD_HOURS).takeIf { it > 0 } 
             ?: DEFAULT_DEBUG_ANALYTICS_SYNC_PERIOD_HOURS

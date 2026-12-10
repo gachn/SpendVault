@@ -64,6 +64,24 @@ class PatternRepository(private val dao: PatternDao) {
         invalidate()
     }
 
+    /** Installed shared-pack version per sender key. */
+    suspend fun cloudPackVersions(): Map<String, Int> =
+        dao.cloudPackVersions().associate { it.senderKey to it.version }
+
+    /** Replace one sender's shared pack; returns the new pattern ids. */
+    suspend fun replaceCloudPack(senderKey: String, rows: List<SmsPatternEntity>): List<Long> {
+        val ids = dao.replaceCloudPack(senderKey, rows)
+        invalidate()
+        return ids
+    }
+
+    suspend fun dropCloudPack(senderKey: String) {
+        dao.deleteCloudPack(senderKey)
+        invalidate()
+    }
+
+    suspend fun shareableRows(): List<SmsPatternEntity> = dao.withTemplate()
+
     suspend fun delete(id: Long) {
         dao.delete(id)
         invalidate()

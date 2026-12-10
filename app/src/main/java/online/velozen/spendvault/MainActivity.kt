@@ -80,9 +80,9 @@ class MainActivity : FragmentActivity() {
         // Check for Firebase sync on app startup
         lifecycleScope.launch {
             try {
-                online.velozen.spendvault.sync.FirebaseStartupSync.checkAndSyncIfNeeded(
+                online.velozen.spendvault.sync.PatternSyncScheduler.onAppStart(
                     context = applicationContext,
-                    patternDao = container.database.patternDao()
+                    rawSmsDao = container.rawSmsDao,
                 )
             } catch (e: Exception) {
                 AppLog.e("Firebase sync check failed on startup", "MainActivity", e)

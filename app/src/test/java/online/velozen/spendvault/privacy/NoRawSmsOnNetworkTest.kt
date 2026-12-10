@@ -37,8 +37,8 @@ class NoRawSmsOnNetworkTest {
         "analytics/DebugAnalyticsManager.kt" to "debug-build analytics",
         "config/RemoteConfigManager.kt" to "remote config fetch",
         "data/fx/FxProvider.kt" to "exchange rates",
-        "sync/PatternSyncService.kt" to "pattern templates (regex), never message text",
-        "sync/FirebaseTestDataSeeder.kt" to "debug seeding of pattern templates",
+        "sync/PackSource.kt" to "downloads shared pattern packs; sends no data",
+        "sync/TemplateSubmission.kt" to "PRIV-1 masked template + DLT sender key, re-checked by PatternTemplate.fromEcho",
         "util/FirebaseHelper.kt" to "Crashlytics wrapper; no callers pass SMS text",
         "MainActivity.kt" to "enables Crashlytics collection",
     )
