@@ -80,4 +80,9 @@ data class GeneratedPattern(
     /** Exact prompt/response for [viaAi] patterns, for the debug-menu section. Null for heuristics. */
     val promptText: String? = null,
     val responseText: String? = null,
+    /**
+     * Masked template the regex was built from, when there is one. Only patterns with a template
+     * may be shared (PRIV-1); span-built heuristics embed real message text and stay local.
+     */
+    val template: online.velozen.spendvault.privacy.PatternTemplate? = null,
 )

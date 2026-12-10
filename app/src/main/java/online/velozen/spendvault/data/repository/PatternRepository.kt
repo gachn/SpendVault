@@ -5,6 +5,7 @@ import online.velozen.spendvault.data.db.PatternSource
 import online.velozen.spendvault.data.db.SmsPatternEntity
 import online.velozen.spendvault.parser.BuiltinPatterns
 import online.velozen.spendvault.parser.PatternRegex
+import online.velozen.spendvault.parser.SenderPattern
 import online.velozen.spendvault.parser.model.CompiledPattern
 import kotlinx.coroutines.flow.Flow
 
@@ -84,7 +85,14 @@ class PatternRepository(private val dao: PatternDao) {
             id = id,
             priority = priority,
             body = PatternRegex.compile(bodyRegex),
-            sender = senderRegex?.let { Regex(it) },
+            sender = senderRegex?.let { Regex(effectiveSenderRegex(source, it)) },
         )
     }.getOrNull()
+
+    /**
+     * Heuristic patterns learned before v2 quoted the one raw sender (`\QVM-HDFCBK\E`), so a
+     * bank's next header (`JD-HDFCBK-S`) missed them. Match those by DLT key instead.
+     */
+    private fun effectiveSenderRegex(source: String, senderRegex: String): String =
+        if (source == PatternSource.HEURISTIC) SenderPattern.widenLegacy(senderRegex)?.regex ?: senderRegex else senderRegex
 }

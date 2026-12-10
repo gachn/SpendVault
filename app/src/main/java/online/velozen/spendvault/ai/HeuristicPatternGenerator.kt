@@ -1,18 +1,36 @@
 package online.velozen.spendvault.ai
 
+import online.velozen.spendvault.parser.PatternEngine
+import online.velozen.spendvault.parser.PatternRegex
+import online.velozen.spendvault.parser.SenderPattern
+import online.velozen.spendvault.parser.model.CompiledPattern
 import online.velozen.spendvault.parser.model.GeneratedPattern
+import online.velozen.spendvault.parser.model.SmsMessage
+import online.velozen.spendvault.privacy.OutboundCategory
+import online.velozen.spendvault.privacy.OutboundSanitizer
+import online.velozen.spendvault.privacy.PatternTemplate
+import java.math.BigDecimal
 import java.util.regex.Pattern
 
 /**
- * On-device, no-network pattern learner. Locates the amount, direction verb, and
- * (optionally) account / reference / counterparty spans in a real SMS, then emits a
- * named-group regex by replacing those spans with capture groups and quoting the
- * literal scaffolding between them. The result re-matches its source message and any
- * future SMS of the same template. docs/DESIGN.md §3.4.
+ * On-device, no-network pattern learner. docs/DESIGN.md §3.4.
+ *
+ * First choice is a masked [PatternTemplate]: the SMS goes through the PRIV-2 masker, the
+ * template's field map types the tokens, and [PatternTemplate.toBodyRegex] builds the regex. The
+ * result holds no text from the message beyond the template scaffolding, so it can be shared
+ * (PRIV-1). It is kept only if it re-parses the source SMS to the same amount.
+ *
+ * When the template route fails (unusual layout, masker swallowed a field) it falls back to the
+ * older span replacement: locate amount, direction verb and optional account / reference /
+ * counterparty spans and quote the literal text between them. That regex embeds real message
+ * text, so it carries no template and must stay on the device.
+ *
+ * Learned patterns match the sender by its DLT key ([SenderPattern]), so a template learned from
+ * `VM-HDFCBK` also covers `JD-HDFCBK-S`.
  */
 class HeuristicPatternGenerator : PatternGenerator {
 
-    override val requiresMasking: Boolean get() = false
+    private val engine = PatternEngine()
 
     private val moneyRe = Regex("(?i)(?<curr>inr|rs\\.?|usd|eur|gbp|aed|[₹$€£])\\s?(?<amt>[\\d,]+(?:\\.\\d{1,2})?)")
     private val verbRe = Regex("(?i)\\b(?<dir>$VERBS)\\b")
@@ -24,6 +42,55 @@ class HeuristicPatternGenerator : PatternGenerator {
     private val upiRefRe = Regex("(?i)(?:upi|vpa)\\s*[:#]\\s*(?<r>[A-Za-z0-9]{4,})")
 
     override suspend fun generate(body: String, sender: String): GeneratedPattern? {
+        val amount = moneyRe.find(body) ?: return null
+        verbRe.find(body) ?: return null
+        val expectedMinor = toMinor(amount.groups["amt"]!!.value) ?: return null
+        val senderRegex = SenderPattern.forSender(sender)?.regex
+        val name = "Learned: ${sender.take(16)}"
+
+        fromTemplate(body, sender, senderRegex, expectedMinor)?.let { (regex, template) ->
+            return GeneratedPattern(
+                name = name,
+                bodyRegex = regex,
+                senderRegex = senderRegex,
+                fieldNotes = "heuristic masked template",
+                template = template,
+            )
+        }
+        val regex = fromSpans(body) ?: return null
+        if (!reparses(regex, senderRegex, sender, body, expectedMinor)) return null
+        return GeneratedPattern(
+            name = name,
+            bodyRegex = regex,
+            senderRegex = senderRegex,
+            fieldNotes = "heuristic span-replacement",
+        )
+    }
+
+    private fun fromTemplate(body: String, sender: String, senderRegex: String?, expectedMinor: Long): Pair<String, PatternTemplate>? {
+        // The generator only sees messages the pipeline already treats as bank alerts.
+        val masked = OutboundSanitizer.maskSmsOrNull(body, sender, OutboundCategory.FINANCIAL) ?: return null
+        val template = PatternTemplate.from(masked)
+        if ("amount" !in template.fieldMap) return null
+        val regex = template.toBodyRegex()
+        if (!regex.contains("(?<dir>")) return null
+        if (!reparses(regex, senderRegex, sender, body, expectedMinor)) return null
+        return regex to template
+    }
+
+    private fun reparses(regex: String, senderRegex: String?, sender: String, body: String, expectedMinor: Long): Boolean {
+        val compiled = runCatching {
+            CompiledPattern(0, 60, PatternRegex.compile(regex), senderRegex?.let { Regex(it) })
+        }.getOrNull() ?: return false
+        val r = engine.match(SmsMessage(sender, body, 0L), listOf(compiled)) ?: return false
+        return r.transaction.amountMinor == expectedMinor
+    }
+
+    private fun toMinor(amount: String): Long? = runCatching {
+        BigDecimal(amount.replace(",", "")).movePointRight(2).longValueExact()
+    }.getOrNull()
+
+    private fun fromSpans(body: String): String? {
         val amount = moneyRe.find(body) ?: return null
         val verb = verbRe.find(body) ?: return null
 
@@ -60,15 +127,7 @@ class HeuristicPatternGenerator : PatternGenerator {
         // Trailing literal is dropped — the trailing portion (balance etc.) is optional.
 
         val regex = sb.toString()
-        // Compile-check before returning.
-        runCatching { Regex(regex) }.getOrNull() ?: return null
-
-        return GeneratedPattern(
-            name = "Learned: ${sender.take(16)}",
-            bodyRegex = regex,
-            senderRegex = if (sender.isNotBlank()) Pattern.quote(sender) else null,
-            fieldNotes = "heuristic span-replacement",
-        )
+        return regex.takeIf { runCatching { Regex(it) }.isSuccess }
     }
 
     /**

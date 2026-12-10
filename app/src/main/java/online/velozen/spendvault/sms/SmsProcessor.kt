@@ -2,7 +2,6 @@ package online.velozen.spendvault.sms
 
 import online.velozen.spendvault.ai.AiSmsResult
 import online.velozen.spendvault.ai.PatternGenerator
-import online.velozen.spendvault.ai.Pii
 import online.velozen.spendvault.ai.PromotionalChecker
 import online.velozen.spendvault.data.Hashing
 import online.velozen.spendvault.data.db.PatternSource
@@ -681,8 +680,7 @@ class SmsProcessor(
 
     /** Feed an unrecognised SMS to the generator; validate and store the pattern. */
     private suspend fun tryLearnPattern(rawId: Long, msg: SmsMessage): Long? {
-        val input = if (generator.requiresMasking) Pii.mask(msg.body) else msg.body
-        val gen = generator.generate(input, msg.sender) ?: return null
+        val gen = generator.generate(msg.body, msg.sender) ?: return null
         if (gen.viaAi) rawDao.updateAiDebug(rawId, gen.promptText, gen.responseText)
         return validateAndSavePattern(msg, gen.bodyRegex, gen.senderRegex, gen.name, gen.viaAi)
     }

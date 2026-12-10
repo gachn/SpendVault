@@ -19,14 +19,6 @@ class AiPatternGenerator(
     private val aiConfigStore: AiConfigStore,
 ) : PatternGenerator {
 
-    /**
-     * False because this generator masks on its own: it needs the real body to category-check it
-     * (PRIV-6) and to build the regex from the masked template, which [online.velozen.spendvault.privacy.OutboundSanitizer] does
-     * before anything is sent. The old `Pii.mask` pre-pass would hide the values the template
-     * needs to type.
-     */
-    override val requiresMasking: Boolean get() = false
-
     override suspend fun generate(body: String, sender: String): GeneratedPattern? {
         if (!aiConfigStore.isUsable()) return null
         val key = aiConfigStore.effectiveKey() ?: return null

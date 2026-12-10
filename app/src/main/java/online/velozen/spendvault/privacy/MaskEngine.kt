@@ -275,7 +275,13 @@ internal object MaskEngine {
         identifierRules.forEach(::runPlain)
         if (mode == Mode.FULL) {
             for (rule in contextRules) {
-                for (m in rule.regex.findAll(text)) {
+                // Not findAll: a match is often trimmed or rejected ("on {DATE} at AMAZON" stops
+                // at the date), and its unused tail may hold the next cue ("at AMAZON"). Resume
+                // right after a rejected match's start so that cue still gets its turn.
+                var from = 0
+                while (from < text.length) {
+                    val m = rule.regex.find(text, from) ?: break
+                    from = m.range.first + 1
                     val g = m.groups[rule.group] ?: continue
                     val s = g.range.first
                     if (insideAccepted(s)) continue
@@ -283,6 +289,7 @@ internal object MaskEngine {
                     if (overlaps(s, e)) continue
                     val type = classify(text.substring(s, e), rule.kind) ?: continue
                     accepted += Span(s, e, type, keep = false)
+                    from = maxOf(from, e)
                 }
             }
         }
