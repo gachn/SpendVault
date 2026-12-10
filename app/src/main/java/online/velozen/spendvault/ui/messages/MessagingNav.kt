@@ -23,18 +23,23 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import online.velozen.spendvault.di.AppContainer
+import online.velozen.spendvault.ui.txn.TransactionDetailRoute
 
 /** Routes of the messaging screens (SPEC §6 screens 4–10). */
 object MessagingRoutes {
     const val INBOX = "messages"
     const val OTPS = "otps"
-    const val THREAD = "msg/thread/{threadId}"
+    const val THREAD = "msg/thread/{threadId}?focus={focus}"
+    /** Transaction Detail (SPEC FIN-3); finance screens can navigate here too via [transaction]. */
+    const val TRANSACTION = "msg/txn/{txnId}"
     const val COMPOSE = "msg/compose?to={to}&body={body}"
     const val SEARCH = "msg/search"
     const val ARCHIVED = "msg/archived"
     const val SPAM = "msg/spam"
 
-    fun thread(threadId: Long) = "msg/thread/$threadId"
+    fun thread(threadId: Long, focusMessageId: Long? = null) =
+        if (focusMessageId == null) "msg/thread/$threadId" else "msg/thread/$threadId?focus=$focusMessageId"
+    fun transaction(txnId: Long) = "msg/txn/$txnId"
     fun compose(to: List<String> = emptyList(), body: String = "") =
         "msg/compose?to=${Uri.encode(to.joinToString(","))}&body=${Uri.encode(body)}"
 
@@ -83,14 +88,43 @@ fun NavGraphBuilder.messagingGraph(
     }
     composable(
         MessagingRoutes.THREAD,
-        arguments = listOf(navArgument("threadId") { type = NavType.LongType }),
+        arguments = listOf(
+            navArgument("threadId") { type = NavType.LongType },
+            navArgument("focus") { type = NavType.LongType; defaultValue = -1L },
+        ),
     ) { entry ->
         val threadId = entry.arguments?.getLong("threadId") ?: 0L
+        val focus = entry.arguments?.getLong("focus")?.takeIf { it > 0 }
         val vm = viewModel<ConversationViewModel>(
             key = "thread-$threadId",
             factory = MessagingViewModelFactory(container, threadId = threadId),
         )
-        ConversationScreen(vm = vm, onBack = { nav.popBackStack() })
+        ConversationScreen(
+            vm = vm,
+            onBack = { nav.popBackStack() },
+            onOpenTransaction = { nav.navigate(MessagingRoutes.transaction(it)) },
+            focusMessageId = focus,
+        )
+    }
+    composable(
+        MessagingRoutes.TRANSACTION,
+        arguments = listOf(navArgument("txnId") { type = NavType.LongType }),
+    ) { entry ->
+        val txnId = entry.arguments?.getLong("txnId") ?: 0L
+        TransactionDetailRoute(
+            container = container,
+            transactionId = txnId,
+            onBack = { nav.popBackStack() },
+            onOpenMessage = { threadId, messageId ->
+                // Came from that thread: just go back to it; otherwise open it focused on the SMS.
+                val prev = nav.previousBackStackEntry
+                if (prev?.destination?.route == MessagingRoutes.THREAD && prev.arguments?.getLong("threadId") == threadId) {
+                    nav.popBackStack()
+                } else {
+                    nav.navigate(MessagingRoutes.thread(threadId, messageId))
+                }
+            },
+        )
     }
     composable(
         MessagingRoutes.COMPOSE,

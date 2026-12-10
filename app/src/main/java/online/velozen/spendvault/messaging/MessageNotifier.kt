@@ -7,6 +7,11 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Typeface
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
+import android.text.style.StyleSpan
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -16,7 +21,6 @@ import androidx.core.content.ContextCompat
 import online.velozen.spendvault.MainActivity
 import online.velozen.spendvault.R
 import online.velozen.spendvault.data.db.MessageDirection
-import online.velozen.spendvault.ui.util.Money
 
 /**
  * Message notifications (SPEC MSG-8, §8.3 "NotificationBuilder"): one channel per category,
@@ -63,24 +67,40 @@ class MessageNotifier(
         val channel = NotificationPolicy.channelFor(category) ?: return
 
         val title = conversation?.displayName ?: latest.address
-        val sender = Person.Builder().setName(title).setKey(latest.address).build()
-        val me = Person.Builder().setName("You").build()
-        val style = NotificationCompat.MessagingStyle(me)
-        unread.forEach { m ->
-            style.addMessage(m.body, m.timestamp, if (m.direction == MessageDirection.IN) sender else null)
-        }
 
         val txn = repository.getWithTxn(latest.id)
         val amountLabel = txn?.txnAmountMinor?.let { amt ->
-            NotificationPolicy.amountLabel(txn.txnDirection, Money.format(amt, txn.txnCurrency ?: "INR"))
+            NotificationPolicy.amountLabel(txn.txnDirection, amt, txn.txnCurrency, latest.body)
         }
-        val color = NotificationPolicy.amountColor(txn?.txnDirection)
+        val color = NotificationPolicy.amountColor(txn?.txnDirection, latest.body)
+
+        // Transaction SMS (TXN-2): coloured "₹2,340 debited" title, sender as sub-text, SMS as
+        // expandable text. Everything else: a MessagingStyle conversation.
+        val style: NotificationCompat.Style = if (amountLabel != null) {
+            NotificationCompat.BigTextStyle().bigText(latest.body)
+        } else {
+            val sender = Person.Builder().setName(title).setKey(latest.address).build()
+            val me = Person.Builder().setName("You").build()
+            NotificationCompat.MessagingStyle(me).also { ms ->
+                unread.forEach { m ->
+                    ms.addMessage(m.body, m.timestamp, if (m.direction == MessageDirection.IN) sender else null)
+                }
+            }
+        }
+        val contentTitle: CharSequence = if (amountLabel != null && color != null) {
+            SpannableString(amountLabel).apply {
+                setSpan(ForegroundColorSpan(color), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                setSpan(StyleSpan(Typeface.BOLD), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+        } else {
+            amountLabel ?: title
+        }
 
         val id = NotificationPolicy.notificationId(threadId)
         val builder = NotificationCompat.Builder(appContext, channel)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setStyle(style)
-            .setContentTitle(amountLabel ?: title)
+            .setContentTitle(contentTitle)
             .setContentText(latest.body)
             .setWhen(latest.timestamp)
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
@@ -88,10 +108,10 @@ class MessageNotifier(
             .setContentIntent(openThreadIntent(threadId))
             .setAutoCancel(true)
             .setSilent(!alert)
-            .addAction(replyAction(threadId, latest.address))
-            .addAction(markReadAction(threadId))
-        if (amountLabel != null) builder.setSubText(amountLabel)
-        if (color != null) builder.setColor(color).setColorized(true)
+        if (NotificationPolicy.canReply(latest.address)) builder.addAction(replyAction(threadId, latest.address))
+        builder.addAction(markReadAction(threadId))
+        if (amountLabel != null) builder.setSubText(title)
+        if (color != null) builder.setColor(color)
         runCatching { manager.notify(id, builder.build()) }
     }
 

@@ -76,6 +76,7 @@ import online.velozen.spendvault.messaging.InboxCategories
 import online.velozen.spendvault.messaging.MessageCategory
 import online.velozen.spendvault.ui.theme.JakartaSans
 import online.velozen.spendvault.ui.theme.LL2
+import online.velozen.spendvault.ui.txn.InboxTxnChip
 
 /** Messages tab root: smart-tab inbox (SPEC §6 screen 4). */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -378,7 +379,7 @@ internal fun ConversationRowItem(
                     modifier = Modifier.weight(1f),
                 )
                 if (row.txnAmountMinor != null) {
-                    AmountChip(row.txnAmountMinor, row.txnDirection, row.txnCurrency, Modifier.padding(start = 6.dp))
+                    InboxTxnChip(row.txnAmountMinor, row.txnDirection, row.txnCurrency, row.snippet, Modifier.padding(start = 6.dp))
                 }
                 if (unread) {
                     Box(
