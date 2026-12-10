@@ -209,7 +209,7 @@ fun MerchantDetailScreen(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(16.dp),
                         color = MaterialTheme.colorScheme.surfaceContainerLow,
-                        border = BorderStroke(1.dp, androidx.compose.ui.graphics.Color.White.copy(alpha = 0.05f)),
+                        border = BorderStroke(1.dp, online.velozen.spendvault.ui.theme.LL2.Outline),
                     ) {
                         Column {
                             txns.forEachIndexed { i, txn ->
@@ -217,7 +217,7 @@ fun MerchantDetailScreen(
                                 if (i < txns.size - 1) {
                                     HorizontalDivider(
                                         modifier = Modifier.padding(horizontal = 16.dp),
-                                        color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.05f),
+                                        color = online.velozen.spendvault.ui.theme.LL2.Outline,
                                     )
                                 }
                             }

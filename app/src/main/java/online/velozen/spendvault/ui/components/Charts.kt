@@ -45,7 +45,7 @@ fun DonutChart(
             val arcSize = Size(size.width - strokeWidth.toPx(), size.height - strokeWidth.toPx())
             val topLeft = Offset(inset, inset)
             if (values.isEmpty()) {
-                drawArc(Color(0x22FFFFFF), 0f, 360f, false, topLeft, arcSize, style = stroke)
+                drawArc(online.velozen.spendvault.ui.theme.LL2.Outline, 0f, 360f, false, topLeft, arcSize, style = stroke)
             }
             var startAngle = -90f
             values.forEachIndexed { i, v ->
@@ -88,7 +88,7 @@ fun GroupedBarChart(
     val textMeasurer = rememberTextMeasurer()
     val tooltipText = MaterialTheme.colorScheme.onSurface
     val tooltipBg = MaterialTheme.colorScheme.surfaceContainerHighest
-    val tooltipBorder = Color.White.copy(alpha = 0.12f)
+    val tooltipBorder = online.velozen.spendvault.ui.theme.LL2.Outline
 
     Canvas(
         modifier = modifier

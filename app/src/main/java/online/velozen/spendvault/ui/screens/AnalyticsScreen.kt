@@ -888,7 +888,7 @@ private fun UnusualActivityCard(
                     )
                 }
                 if (i < rows.size - 1) {
-                    HorizontalDivider(color = Color.White.copy(alpha = 0.05f))
+                    HorizontalDivider(color = online.velozen.spendvault.ui.theme.LL2.Outline)
                 }
             }
         }

@@ -143,7 +143,7 @@ fun TransactionRow(
                     Surface(
                         shape = RoundedCornerShape(24.dp),
                         color = chipColor,
-                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
+                        border = BorderStroke(1.dp, online.velozen.spendvault.ui.theme.LL2.Outline),
                     ) {
                         Text(
                             category.name,
@@ -325,7 +325,7 @@ fun MonthDropdown(selected: YearMonth, options: List<YearMonth>, onSelect: (Year
             onClick = { expanded = true },
             shape = RoundedCornerShape(12.dp),
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
+            border = BorderStroke(1.dp, online.velozen.spendvault.ui.theme.LL2.Outline),
         ) {
             Row(
                 Modifier.padding(start = 12.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),

@@ -103,6 +103,9 @@ fun SpendVaultTheme(
     content: @Composable () -> Unit,
 ) {
     val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
+    // LL2 tokens are read all over the 2.0 screens; swap their palette before content composes.
+    val ll2 = if (darkTheme) LL2Palette.Dark else LL2Palette.Light
+    if (LL2.palette !== ll2) LL2.palette = ll2
     
     val view = LocalView.current
     if (!view.isInEditMode) {

@@ -423,7 +423,7 @@ private fun BudgetForecastCard(alerts: List<online.velozen.spendvault.ai.BudgetA
                     }
                 }
                 if (i < alerts.size - 1) {
-                    HorizontalDivider(modifier = Modifier.padding(top = 4.dp), color = Color.White.copy(alpha = 0.05f))
+                    HorizontalDivider(modifier = Modifier.padding(top = 4.dp), color = online.velozen.spendvault.ui.theme.LL2.Outline)
                 }
             }
         }
