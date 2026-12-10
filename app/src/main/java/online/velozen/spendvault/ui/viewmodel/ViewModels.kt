@@ -208,12 +208,26 @@ data class BudgetsUiState(
 data class BillItem(
     val bill: online.velozen.spendvault.data.db.BillEntity,
     val category: CategoryEntity?,
+    val kind: online.velozen.spendvault.parser.BillKind,
+    val cadence: online.velozen.spendvault.parser.BillCadence,
+    val status: online.velozen.spendvault.parser.BillStatus,
+    /** Next due date, e.g. "14 Jan". */
     val dueLabel: String,
+    /** Days until the next due date; negative once it has passed. */
     val daysUntil: Long,
+    val lastPaidLabel: String,
+    val monthlyEquivalentMinor: Long,
 )
 
 data class BillsUiState(
+    /** ACTIVE bills, soonest first. */
     val items: List<BillItem> = emptyList(),
+    /** Past due but within the grace window — payment SMS may just be late. */
+    val overdue: List<BillItem> = emptyList(),
+    /** Payments have stopped; no reminders. */
+    val stopped: List<BillItem> = emptyList(),
+    /** Sum of the monthly equivalents of active + overdue bills. */
+    val monthlyTotalMinor: Long = 0,
     val currency: String = "INR",
 )
 
@@ -1530,72 +1544,98 @@ class BudgetsViewModel(private val container: AppContainer) : ViewModel() {
 }
 
 class BillsViewModel(private val container: AppContainer) : ViewModel() {
-    private val zone = ZoneId.systemDefault()
-    private val dueFmt = java.time.format.DateTimeFormatter.ofPattern("d MMM", java.util.Locale.getDefault())
-
     val state: StateFlow<BillsUiState> = combine(
         container.billRepository.observeAll(),
         container.categoryRepository.observeCategories(),
     ) { bills, categories ->
-        val map = categories.associateBy { it.id }
-        val now = System.currentTimeMillis()
-        val items = bills.map { b ->
-            val due = online.velozen.spendvault.parser.BillReminders.nextDueDate(b.dayOfMonth, now, zone)
-            BillItem(
-                bill = b,
-                category = b.categoryId?.let { map[it] },
-                dueLabel = due.format(dueFmt),
-                daysUntil = online.velozen.spendvault.parser.BillReminders.daysUntilDue(b.dayOfMonth, now, zone),
-            )
-        }.sortedBy { it.daysUntil }
-        BillsUiState(items, "INR")
+        val items = BillItems.build(bills, categories)
+        val live = items.filter { it.status != online.velozen.spendvault.parser.BillStatus.STOPPED }
+        BillsUiState(
+            items = items.filter { it.status == online.velozen.spendvault.parser.BillStatus.ACTIVE }
+                .sortedBy { it.daysUntil },
+            overdue = items.filter { it.status == online.velozen.spendvault.parser.BillStatus.OVERDUE }
+                .sortedBy { it.daysUntil },
+            stopped = items.filter { it.status == online.velozen.spendvault.parser.BillStatus.STOPPED }
+                .sortedByDescending { it.bill.lastPaidAt },
+            monthlyTotalMinor = live.sumOf { it.monthlyEquivalentMinor },
+            currency = "INR",
+        )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BillsUiState())
 
     fun setReminder(id: Long, enabled: Boolean) = viewModelScope.launch {
         container.billRepository.setReminderEnabled(id, enabled)
     }
 
-    fun delete(id: Long) = viewModelScope.launch { container.billRepository.delete(id) }
+    /** "Not a bill" — hides it for good (survives rescans). */
+    fun dismiss(id: Long) = viewModelScope.launch { container.billRepository.dismiss(id) }
 
     /** Re-run recurring-bill detection over the full debit history. */
-    fun rescan() = viewModelScope.launch {
-        val debits = container.transactionRepository.allDebits()
-        val detected = online.velozen.spendvault.parser.BillDetector.detect(debits)
-        container.billRepository.syncDetected(detected)
+    fun rescan() = viewModelScope.launch { container.billRepository.refresh() }
+}
+
+/** Maps stored bills to display rows with live status (status depends on today's date). */
+object BillItems {
+    private val dateFmt = java.time.format.DateTimeFormatter.ofPattern("d MMM", java.util.Locale.getDefault())
+
+    fun build(
+        bills: List<online.velozen.spendvault.data.db.BillEntity>,
+        categories: List<CategoryEntity>,
+        now: Long = System.currentTimeMillis(),
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): List<BillItem> {
+        val byId = categories.associateBy { it.id }
+        return bills.map { b ->
+            val cadence = online.velozen.spendvault.parser.BillCadence.parse(b.cadence)
+            val detector = online.velozen.spendvault.parser.BillDetector
+            BillItem(
+                bill = b,
+                category = b.categoryId?.let { byId[it] },
+                kind = online.velozen.spendvault.parser.BillKind.parse(b.kind),
+                cadence = cadence,
+                status = detector.statusOf(b.lastPaidAt, cadence, now, zone),
+                dueLabel = detector.nextDueDate(b.lastPaidAt, cadence, zone).format(dateFmt),
+                daysUntil = detector.daysUntilDue(b.lastPaidAt, cadence, now, zone),
+                lastPaidLabel = java.time.Instant.ofEpochMilli(b.lastPaidAt).atZone(zone).toLocalDate().format(dateFmt),
+                monthlyEquivalentMinor = cadence.monthlyEquivalent(b.typicalAmountMinor),
+            )
+        }
     }
 }
 
 // ---------- Premium: subscriptions insight ----------
 
 data class SubscriptionsUiState(
-    val patterns: List<online.velozen.spendvault.ai.RecurringPattern> = emptyList(),
+    /** Active recurring charges, biggest monthly cost first. */
+    val items: List<BillItem> = emptyList(),
+    /** Recurring charges that have stopped — shown so the user sees what they cancelled. */
+    val stopped: List<BillItem> = emptyList(),
     val totalMonthlyMinor: Long = 0,
     val currency: String = "INR",
     val isPremium: Boolean = false,
 )
 
 /**
- * Backs the Premium "Subscriptions" insight: unlike [BillsViewModel] (due-date reminders,
- * available to everyone), this surfaces the cost side — every recurring merchant found by
- * [online.velozen.spendvault.ai.RecurringDetector] with its frequency and estimated monthly cost, so the
- * user sees at a glance how much recurring spend they're carrying. Pure on-device statistics, no
- * AI call — gated to Premium as a value-add insight, not because it needs the network.
+ * Backs the Premium "Subscriptions" insight: the cost side of the recurring bills found by
+ * [online.velozen.spendvault.parser.BillDetector] — each with its cadence and monthly-equivalent
+ * cost, so the user sees how much recurring spend they carry. Shares the bills table with
+ * [BillsViewModel] (due-date reminders), so both screens always agree. On-device only.
  */
 class SubscriptionsViewModel(private val container: AppContainer) : ViewModel() {
 
     val state: StateFlow<SubscriptionsUiState> = combine(
-        container.transactionRepository.observeAll(),
+        container.billRepository.observeAll(),
+        container.categoryRepository.observeCategories(),
         container.planStore.plan,
-    ) { txns, plan ->
+    ) { bills, categories, plan ->
         val isPremium = plan == Plan.PREMIUM
-        val patterns = if (isPremium) {
-            online.velozen.spendvault.ai.RecurringDetector.detectRecurring(txns, minOccurrences = 3)
-        } else {
-            emptyList()
-        }
+        val all = if (isPremium) BillItems.build(bills, categories) else emptyList()
+        val live = all.filter { it.status != online.velozen.spendvault.parser.BillStatus.STOPPED }
+            .sortedByDescending { it.monthlyEquivalentMinor }
         SubscriptionsUiState(
-            patterns = patterns,
-            totalMonthlyMinor = online.velozen.spendvault.ai.RecurringDetector.calculateTotalSubscriptionCost(patterns),
+            items = live,
+            stopped = all.filter { it.status == online.velozen.spendvault.parser.BillStatus.STOPPED }
+                .sortedByDescending { it.bill.lastPaidAt },
+            totalMonthlyMinor = live.sumOf { it.monthlyEquivalentMinor },
             currency = container.settingsStore.primaryCurrency(),
             isPremium = isPremium,
         )

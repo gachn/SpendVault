@@ -85,7 +85,7 @@ class AppContainer(context: Context) {
     val transactionRepository by lazy { TransactionRepository(database.transactionDao(), database.transactionSplitDao()) }
     val categoryRepository by lazy { CategoryRepository(database.categoryDao()) }
     val budgetRepository by lazy { BudgetRepository(database.budgetDao()) }
-    val billRepository by lazy { BillRepository(database.billDao()) }
+    val billRepository by lazy { BillRepository(database.billDao(), transactionRepository, categoryRepository) }
     val savingsGoalRepository by lazy { SavingsGoalRepository(database.savingsGoalDao(), transactionRepository) }
 
     /** Encrypted, offline backup/restore of the user's data (issue #13). */

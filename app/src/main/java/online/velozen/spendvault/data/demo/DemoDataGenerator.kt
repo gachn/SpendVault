@@ -386,31 +386,49 @@ object DemoDataGenerator {
     fun getDemoBills(): List<BillEntity> = listOf(
         BillEntity(
             id = 1,
+            seriesKey = "netflix|MONTHLY",
             counterparty = "Netflix",
-            typicalAmountMinor = 450000L,
+            typicalAmountMinor = 64900L,
+            fixedAmount = true,
+            kind = "SUBSCRIPTION",
+            cadence = "MONTHLY",
             dayOfMonth = 15,
-            categoryId = 5,
+            categoryId = 6,
+            firstPaidAt = now.minus(200, ChronoUnit.DAYS).toEpochMilli(),
             lastPaidAt = now.minus(20, ChronoUnit.DAYS).toEpochMilli(),
-            reminderEnabled = true
+            occurrences = 7,
+            reminderEnabled = true,
         ),
         BillEntity(
             id = 2,
+            seriesKey = "spotify|MONTHLY",
             counterparty = "Spotify",
-            typicalAmountMinor = 650000L,
+            typicalAmountMinor = 11900L,
+            fixedAmount = true,
+            kind = "SUBSCRIPTION",
+            cadence = "MONTHLY",
             dayOfMonth = 20,
-            categoryId = 5,
+            categoryId = 6,
+            firstPaidAt = now.minus(170, ChronoUnit.DAYS).toEpochMilli(),
             lastPaidAt = now.minus(15, ChronoUnit.DAYS).toEpochMilli(),
-            reminderEnabled = true
+            occurrences = 6,
+            reminderEnabled = true,
         ),
         BillEntity(
             id = 3,
+            seriesKey = "electricity board|MONTHLY",
             counterparty = "Electricity Board",
-            typicalAmountMinor = 2500000L,
+            typicalAmountMinor = 250000L,
+            fixedAmount = false,
+            kind = "UTILITY",
+            cadence = "MONTHLY",
             dayOfMonth = 25,
-            categoryId = 3,
+            categoryId = 5,
+            firstPaidAt = now.minus(300, ChronoUnit.DAYS).toEpochMilli(),
             lastPaidAt = now.minus(5, ChronoUnit.DAYS).toEpochMilli(),
-            reminderEnabled = true
-        )
+            occurrences = 10,
+            reminderEnabled = true,
+        ),
     )
 
     // Demo SMS for realistic parsing

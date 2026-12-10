@@ -34,7 +34,7 @@ import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
         MessageFtsEntity::class,
         OtpEntity::class,
     ],
-    version = 23,
+    version = 24,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -424,6 +424,29 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * v24: recurring-bills rework. `bills` is purely derived data (re-detected from transactions
+         * on the next sync / when the Bills screen opens), and the old detector filled it with
+         * false positives — so the table is rebuilt rather than migrated row by row. Must stay
+         * byte-compatible with Room's generated schema (see Migration23to24Test).
+         */
+        internal val MIGRATION_23_24_SQL: List<String> = listOf(
+            "DROP TABLE IF EXISTS `bills`",
+            "CREATE TABLE IF NOT EXISTS `bills` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`seriesKey` TEXT NOT NULL, `counterparty` TEXT NOT NULL, `typicalAmountMinor` INTEGER NOT NULL, " +
+                "`fixedAmount` INTEGER NOT NULL, `kind` TEXT NOT NULL, `cadence` TEXT NOT NULL, " +
+                "`dayOfMonth` INTEGER NOT NULL, `categoryId` INTEGER, `firstPaidAt` INTEGER NOT NULL, " +
+                "`lastPaidAt` INTEGER NOT NULL, `occurrences` INTEGER NOT NULL, `reminderEnabled` INTEGER NOT NULL, " +
+                "`dismissed` INTEGER NOT NULL, `lastRemindedDueAt` INTEGER)",
+            "CREATE UNIQUE INDEX IF NOT EXISTS `index_bills_seriesKey` ON `bills` (`seriesKey`)",
+        )
+
+        private val MIGRATION_23_24 = object : Migration(23, 24) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                MIGRATION_23_24_SQL.forEach(db::execSQL)
+            }
+        }
+
         private val MIGRATION_15_16 = object : Migration(15, 16) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL(
@@ -448,9 +471,9 @@ abstract class AppDatabase : RoomDatabase() {
                     MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12,
                     MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17,
                     MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21,
-                    MIGRATION_21_22, MIGRATION_22_23,
+                    MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24,
                 )
-                // No destructive fallback: every version 1..23 has an explicit migration, and a
+                // No destructive fallback: every version 1..24 has an explicit migration, and a
                 // failed 2.0 upgrade must never silently wipe the user's messages/transactions.
                 .build()
         }

@@ -280,16 +280,31 @@ data class SavingsGoalEntity(
 )
 
 /**
- * A recurring bill/subscription inferred from transactions (e.g. rent, electricity, Netflix).
- * Reminders only — SpendLens never moves money. [dayOfMonth] is the predicted due day (1–28).
+ * A recurring bill/subscription inferred from transactions (rent, Wi-Fi, Netflix, insurance…)
+ * by [online.velozen.spendvault.parser.BillDetector]. Reminders only — SpendLens never moves money.
+ *
+ * [seriesKey] identifies the series across rescans. [kind] / [cadence] hold
+ * [online.velozen.spendvault.parser.BillKind] / [online.velozen.spendvault.parser.BillCadence]
+ * names. Status (active / overdue / stopped) is not stored: it is derived from [lastPaidAt] and
+ * the cadence at read time, so a bill that stops being paid goes quiet on its own.
+ * [dismissed] rows are tombstones for "not a bill" — hidden and never re-detected.
  */
-@Entity(tableName = "bills", indices = [Index(value = ["counterparty"], unique = true)])
+@Entity(tableName = "bills", indices = [Index(value = ["seriesKey"], unique = true)])
 data class BillEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val seriesKey: String,
     val counterparty: String,
     val typicalAmountMinor: Long,
+    val fixedAmount: Boolean = true,
+    val kind: String,
+    val cadence: String,
     val dayOfMonth: Int,
     val categoryId: Long? = null,
+    val firstPaidAt: Long,
     val lastPaidAt: Long,
+    val occurrences: Int,
     val reminderEnabled: Boolean = true,
+    val dismissed: Boolean = false,
+    /** Due date (epoch millis) the last reminder was posted for — one reminder per cycle. */
+    val lastRemindedDueAt: Long? = null,
 )

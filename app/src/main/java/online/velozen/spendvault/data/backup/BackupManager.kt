@@ -78,7 +78,7 @@ class BackupManager(private val db: AppDatabase) {
         tables.optJSONArray("transactions")?.forEachObj { db.transactionDao().insert(it.toTransaction()) }
         tables.optJSONArray("transaction_splits")?.forEachObj { db.transactionSplitDao().insertAll(listOf(it.toSplit())) }
         tables.optJSONArray("budgets")?.forEachObj { db.budgetDao().upsert(it.toBudget()) }
-        tables.optJSONArray("bills")?.forEachObj { db.billDao().upsert(it.toBill()) }
+        tables.optJSONArray("bills")?.forEachObj { obj -> obj.toBill()?.let { db.billDao().upsert(it) } }
         tables.optJSONArray("savings_goals")?.forEachObj { db.savingsGoalDao().upsert(it.toGoal()) }
     }
 
@@ -147,14 +147,25 @@ private fun JSONObject.toBudget() =
     BudgetEntity(getLong("categoryId"), getLong("monthlyLimitMinor"), optBoolean("rolloverEnabled", false))
 
 private fun BillEntity.toJson() = JSONObject()
-    .put("id", id).put("counterparty", counterparty).put("typicalAmountMinor", typicalAmountMinor)
-    .put("dayOfMonth", dayOfMonth).put("categoryId", categoryId).put("lastPaidAt", lastPaidAt)
-    .put("reminderEnabled", reminderEnabled)
-private fun JSONObject.toBill() = BillEntity(
-    id = getLong("id"), counterparty = getString("counterparty"), typicalAmountMinor = getLong("typicalAmountMinor"),
-    dayOfMonth = getInt("dayOfMonth"), categoryId = optLongOrNull("categoryId"), lastPaidAt = getLong("lastPaidAt"),
-    reminderEnabled = optBoolean("reminderEnabled", true),
-)
+    .put("id", id).put("seriesKey", seriesKey).put("counterparty", counterparty)
+    .put("typicalAmountMinor", typicalAmountMinor).put("fixedAmount", fixedAmount).put("kind", kind)
+    .put("cadence", cadence).put("dayOfMonth", dayOfMonth).put("categoryId", categoryId)
+    .put("firstPaidAt", firstPaidAt).put("lastPaidAt", lastPaidAt).put("occurrences", occurrences)
+    .put("reminderEnabled", reminderEnabled).put("dismissed", dismissed)
+
+/** Pre-v24 backups have no seriesKey: skip them — bills are re-detected from transactions. */
+private fun JSONObject.toBill(): BillEntity? {
+    if (!has("seriesKey")) return null
+    return BillEntity(
+        id = getLong("id"), seriesKey = getString("seriesKey"), counterparty = getString("counterparty"),
+        typicalAmountMinor = getLong("typicalAmountMinor"), fixedAmount = optBoolean("fixedAmount", true),
+        kind = optString("kind", "OTHER"), cadence = optString("cadence", "MONTHLY"),
+        dayOfMonth = getInt("dayOfMonth"), categoryId = optLongOrNull("categoryId"),
+        firstPaidAt = optLong("firstPaidAt", getLong("lastPaidAt")), lastPaidAt = getLong("lastPaidAt"),
+        occurrences = optInt("occurrences", 0), reminderEnabled = optBoolean("reminderEnabled", true),
+        dismissed = optBoolean("dismissed", false),
+    )
+}
 
 private fun SavingsGoalEntity.toJson() = JSONObject()
     .put("id", id).put("name", name).put("targetAmountMinor", targetAmountMinor).put("deadline", deadline)

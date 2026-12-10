@@ -20,7 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import online.velozen.spendvault.ai.RecurringPattern
+import online.velozen.spendvault.ui.viewmodel.BillItem
 import online.velozen.spendvault.ui.components.ElevatedSurfaceCard
 import online.velozen.spendvault.ui.components.SectionHeader
 import online.velozen.spendvault.ui.util.Money
@@ -49,11 +49,11 @@ fun SubscriptionsScreen(vm: SubscriptionsViewModel) {
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         item { Spacer(Modifier.height(8.dp)) }
-        if (state.patterns.isEmpty()) {
+        if (state.items.isEmpty()) {
             item {
                 EmptyHint(
-                    "No recurring subscriptions detected yet. Once a merchant charges you at least " +
-                        "3 times with a regular gap, it'll show up here.",
+                    "No active subscriptions detected yet. Once a merchant charges you the same " +
+                        "amount on a regular schedule, it'll show up here.",
                 )
             }
         } else {
@@ -73,16 +73,22 @@ fun SubscriptionsScreen(vm: SubscriptionsViewModel) {
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                         Text(
-                            "across ${state.patterns.size} recurring merchant${if (state.patterns.size == 1) "" else "s"}",
+                            "across ${state.items.size} active recurring charge${if (state.items.size == 1) "" else "s"}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
             }
-            item { SectionHeader("Detected subscriptions") }
-            items(state.patterns) { pattern ->
-                SubscriptionCard(pattern, state.currency)
+            item { SectionHeader("Active") }
+            items(state.items, key = { it.bill.id }) { item ->
+                SubscriptionCard(item, state.currency)
+            }
+        }
+        if (state.stopped.isNotEmpty()) {
+            item { SectionHeader("Stopped") }
+            items(state.stopped, key = { it.bill.id }) { item ->
+                SubscriptionCard(item, state.currency)
             }
         }
         item { Spacer(Modifier.height(24.dp)) }
@@ -90,13 +96,19 @@ fun SubscriptionsScreen(vm: SubscriptionsViewModel) {
 }
 
 @Composable
-private fun SubscriptionCard(pattern: RecurringPattern, currency: String) {
+private fun SubscriptionCard(item: BillItem, currency: String) {
+    val stopped = item.status == online.velozen.spendvault.parser.BillStatus.STOPPED
     ElevatedSurfaceCard {
         Column {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(pattern.merchant, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
                 Text(
-                    "~${Money.format(pattern.estimatedMonthlyMinor, currency)}/mo",
+                    "${item.kind.icon}  ${item.bill.counterparty}",
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (stopped) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    if (stopped) "stopped" else "~${Money.format(item.monthlyEquivalentMinor, currency)}/mo",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                 )
@@ -108,15 +120,14 @@ private fun SubscriptionCard(pattern: RecurringPattern, currency: String) {
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 ) {
                     Text(
-                        pattern.frequency.lowercase().replaceFirstChar { it.uppercase() },
+                        cadenceLabel(item.cadence),
                         style = MaterialTheme.typography.labelSmall,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                     )
                 }
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    "${Money.format(pattern.averageAmountMinor, currency)} × ${pattern.count} charges · " +
-                        "${(pattern.confidence * 100).toInt()}% confidence",
+                    "${billAmount(item, currency)} × ${item.bill.occurrences} · last paid ${item.lastPaidLabel}",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

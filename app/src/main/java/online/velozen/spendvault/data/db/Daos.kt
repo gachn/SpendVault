@@ -507,17 +507,28 @@ interface BillDao {
     @Query("DELETE FROM bills WHERE id = :id")
     suspend fun delete(id: Long)
 
-    @Query("SELECT * FROM bills ORDER BY dayOfMonth ASC")
+    /** Visible bills (excludes "not a bill" tombstones). */
+    @Query("SELECT * FROM bills WHERE dismissed = 0 ORDER BY lastPaidAt DESC")
     fun observeAll(): Flow<List<BillEntity>>
 
+    /** Every row, tombstones included — for reconciliation and backup. */
     @Query("SELECT * FROM bills")
     suspend fun all(): List<BillEntity>
 
-    @Query("SELECT * FROM bills WHERE reminderEnabled = 1")
+    @Query("SELECT * FROM bills WHERE reminderEnabled = 1 AND dismissed = 0")
     suspend fun allWithReminders(): List<BillEntity>
 
     @Query("UPDATE bills SET reminderEnabled = :enabled WHERE id = :id")
     suspend fun setReminderEnabled(id: Long, enabled: Boolean)
+
+    @Query("UPDATE bills SET dismissed = 1, reminderEnabled = 0 WHERE id = :id")
+    suspend fun dismiss(id: Long)
+
+    @Query("UPDATE bills SET lastRemindedDueAt = :dueAt WHERE id = :id")
+    suspend fun markReminded(id: Long, dueAt: Long)
+
+    @Query("DELETE FROM bills WHERE id IN (:ids)")
+    suspend fun deleteAll(ids: List<Long>)
 
     @Query("DELETE FROM bills")
     suspend fun clear()

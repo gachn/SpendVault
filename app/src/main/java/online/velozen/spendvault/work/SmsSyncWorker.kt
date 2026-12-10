@@ -41,10 +41,7 @@ class SmsSyncWorker(
                     container.smsProcessor.backfillBalances()
                     container.smsProcessor.backfillBalanceSnapshots()
                     // Refresh recurring-bill detection over the freshly-imported history.
-                    val detected = online.velozen.spendvault.parser.BillDetector.detect(
-                        container.transactionRepository.allDebits(),
-                    )
-                    container.billRepository.syncDetected(detected)
+                    container.billRepository.refresh()
                 }.fold(
                     onSuccess = {
                         // Whole inbox parsed — classify any new senders and scan for promotional SMS.
