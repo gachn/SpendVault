@@ -1,0 +1,120 @@
+PERSONAL	+919812345678	true	Bhai kal shaam ko 7 baje milte hain, tu 500 rs udhaar de dega kya? Wallet ghar bhool gaya
+PERSONAL	9876501234	true	Mom: beta dinner pe aa raha hai na? Papa ne paneer bola hai
+PERSONAL	+919123456780	true	Sent you 2000 on GPay for the cab, check karna
+PERSONAL	+918765432109	false	Hi, this is Rakesh from the society office. Maintenance for Dec is Rs 2500, pls pay by 15th
+PERSONAL	+917011223344	true	Yaar meri OTP wali msg forward kar na, phone me network nahi aa raha
+PERSONAL	9811122233	true	Happy birthday Priya! Party at 8pm tomorrow, bring cake
+PERSONAL	+919900112233	true	Reached home safe. Will call u in the morning
+PERSONAL	+918899776655	false	Hello sir, I am the plumber. Tomorrow I can come at 11. Material cost approx Rs 1800
+PERSONAL	+919345678123	true	Did u get the cashback from Amazon? I got Rs 50 only lol
+PERSONAL	9988776655	true	Bro the wifi password is Home@4567, share with Sameer also
+PERSONAL	+917890123456	true	Rent transferred 15000 just now, pls confirm receipt
+PERSONAL	+919632145870	true	Good morning! Meeting shifted to 11:30. Code for the gate is 4821
+PERSONAL	+919455667788	false	Hi Gaurav, this is Neha from HR. Please share your PAN and bank details for salary processing by EOD
+PERSONAL	+918123456789	true	Didi ka shaadi card bhej diya hai WhatsApp pe, check kar lena
+PERSONAL	+919712345600	true	Lunch ka bill 1240 hua, tera share 620. UPI kar dena
+PERSONAL	+916789012345	true	Can u call me? Urgent. Bank wale ka call aaya tha about my card
+PERSONAL	+919090909090	true	Tu kitne baje nikla? Main metro station pe wait kar raha hu
+PERSONAL	+919877665544	false	Namaste, aapka tiffin kal se band rahega. Monthly 3200 ka hisab baad me bhej dunga
+PERSONAL	+917373737373	true	Ok done. I will send the OTP once I get it, wait 2 min
+PERSONAL	+919567890123	true	Congrats on the new job yaar!! Treat dena padega, 1 lakh ka package hai na 😄
+TRANSACTION	VM-HDFCBK	false	Rs.1,250.00 debited from A/c XX4521 on 08-12-26 to VPA swiggy@icici (UPI Ref 634512987654). Avl Bal Rs.18,420.55. Not you? Call 18002586161
+TRANSACTION	AX-SBIUPI	false	Dear UPI user A/C X7788 debited by 349.0 on date 09Dec26 trf to RAMESH KUMAR Refno 634598712345. If not u? call 1800111109 for other services-call 1800112211-SBI
+TRANSACTION	JM-ICICIB-S	false	ICICI Bank Acct XX812 debited for Rs 5,600.00 on 07-Dec-26; AMAZON PAY INDIA credited. UPI:634478123456. Call 18002662 for dispute. SMS BLOCK 812 to 9215676766.
+TRANSACTION	VK-AXISBK	false	INR 2,499.00 spent on Axis Bank Card no. XX3345 at MYNTRA on 06-12-26 14:22:10. Avl Lmt INR 87,501.00. Not you? SMS BLOCK 3345 to 919951860002
+TRANSACTION	BZ-KOTAKB	false	Sent Rs.800.00 from Kotak Bank AC X1290 to zomato@hdfcbank on 05-12-26.UPI Ref 634412345678. Never share your OTP or PIN with anyone.
+TRANSACTION	VM-HDFCBK	false	Rs 45000.00 credited to HDFC Bank A/c XX4521 on 01-12-26 by NEFT-ACME TECH SOLUTIONS-SALARY NOV. Avl bal Rs 63,210.40
+TRANSACTION	AD-SBIINB	false	Your a/c no. XXXXXXXX8821 is debited by Rs.10000.00 on 04Dec26 (ATM WDL, Ref 634400112233). Avl Bal Rs.22,150.75 -SBI
+TRANSACTION	TX-PNBSMS	false	A/c XX9034 debited INR 1,100.00 Dec 03 2026 18:45:12 - UPI/P2M/634399887766/BIGBASKET. Bal INR 7,845.20. Not you? Call 1800180222 -PNB
+TRANSACTION	QP-BOBTXN	false	Rs.3200.00 Dr. from A/c XXXX5566 on 02-12-26 and credited to A/c XXXX1122 (UPI Ref No 634388776655)-Bank of Baroda
+TRANSACTION	VM-CANBNK	false	An amount of INR 650.00 has been DEBITED to your account 0021XXXX3456 on 01/12/2026. Total Avail.bal INR 4,320.18. - Canara Bank
+TRANSACTION	AX-AMAZON-S	false	Refund of Rs. 1,299 for your order has been processed and credited to your Amazon Pay balance. Ref 405-1234567-8901234
+TRANSACTION	VM-ICICIB	false	Dear Customer, Rs. 2,050.00 has been credited to your A/c XX812 on 10-Dec-26 via IMPS ref 634600123456. Avl Bal Rs 11,090.35. - ICICI Bank
+TRANSACTION	JD-IDFCFB-S	false	Your IDFC FIRST Bank A/C XX6677 is credited with INR 15,000.00 on 09-DEC-26 UPI Ref 634590123456 from SANJAY MEHTA. Available balance INR 41,220.10
+TRANSACTION	VM-PAYTMB	false	Paid Rs.199 to NETFLIX COM from Paytm Payments Bank A/c. UPI Ref: 634580111222. Updated Balance: Rs.1,012.50
+TRANSACTION	BX-HDFCBK	false	Thank you for using your HDFC Bank Credit Card ending 8890 for Rs.7,450.00 at INDIGO AIRLINES on 08-12-26. Avl credit limit Rs 1,12,550.00. If not done by you, call 18002586161
+TRANSACTION	AM-SBICRD	false	Rs.3,899.00 spent on your SBI Card XX2201 at RELIANCE DIGITAL on 07/12/26. Available limit Rs 56,101.00. Report fraud 1860-180-1290
+TRANSACTION	VK-UNIONB	false	A/c *4410 Debited for Rs:250.00 on 06-12-2026 by UPI Ref No 634500998877. Avl Bal Rs:3,900.00 -Union Bank of India
+TRANSACTION	CP-YESBNK	false	Yes Bank: Your A/c XX1045 is debited by INR 12,000.00 towards EMI for loan A/c 9087XXXX on 05-Dec-26. Bal: INR 30,144.20. Do not share OTP/CVV with anyone.
+TRANSACTION	VM-HDFCBK	false	HDFC Bank: Avl Bal in A/c XX4521 as on 10-DEC-26 is Rs.18,070.55. Dial *99# or use PayZapp for UPI.
+TRANSACTION	AX-PHONEPE	false	Rs.499 paid to Jio Prepaid Recharge via PhonePe. Txn ID T2612101234567890. Debited from XX4521. Cashback Rs.10 will be credited in 48 hrs
+OTP	VM-HDFCBK	false	123456 is your OTP for transaction of Rs.4,999.00 at FLIPKART on HDFC Bank Card XX8890. Valid for 5 mins. Do not share this with anyone.
+OTP	AX-AMAZON-S	false	528391 is your Amazon OTP. Do not share it with anyone.
+OTP	JM-SBIOTP	false	Dear Customer, OTP for Net Banking login is 847201. Valid for 10 mins. Never share OTP with anyone. -SBI
+OTP	Google	false	G-482910 is your Google verification code.
+OTP	VK-ICICIB	false	739405 is the OTP to pay Rs 12,500.00 at MAKEMYTRIP on ICICI Bank Credit Card XX3345. Do not disclose to anyone. Call 18002662 if not initiated by you.
+OTP	AD-SWIGGY-S	false	Use 4417 as your Swiggy login OTP. Never share with anyone. Hash: xK9pQ2
+OTP	BZ-ZOMATO	false	Your Zomato verification code is 906512. Do not share it with anyone including delivery partner.
+OTP	VM-AXISBK	false	OTP for adding beneficiary SANJAY MEHTA on Axis Bank is 218843. Transfer limit Rs 50,000. Valid 15 min. Do not share.
+OTP	TX-PAYTMB	false	Use 391827 as your Paytm OTP for login. DO NOT SHARE this with anyone. Paytm never calls to ask OTP.
+OTP	AX-UIDAI-G	false	OTP for Aadhaar authentication is 604921. Valid for 10 minutes. Do not share with anyone. - UIDAI
+OTP	JD-IRCTCS	false	Your OTP to book ticket is 7731. Valid for 10 min. Do not share. -IRCTC
+OTP	VM-KOTAKB	false	Use code 552901 to authorize your UPI collect request of Rs.1,200.00 from AMAZON PAY. Do not share. -Kotak Bank
+OTP	BX-UBER	false	Your Uber code is 4829. Never share this code. Reply STOP to opt out.
+OTP	QP-JIOINF	false	Dear Customer, 881245 is the OTP for MyJio login. Valid for 5 min. Do not share with anyone.
+OTP	AM-NSDLPB	false	Your OTP for registering mobile number with NSDL Payments Bank is 319028. Valid till 10 mins.
+OTP	VM-HDFCBK	false	Your OTP for debit card PIN generation is 674512. Do not share it. HDFC Bank never asks for OTP over call.
+OTP	CP-OLACAB	false	123987 is your Ola verification code. Your ride fare estimate Rs 320.
+OTP	AD-BNKSMS	false	Dear User, OTP to approve Rs.25,000 NEFT to ACME TRADERS is 740318. Valid 10 mins. If not requested call bank immediately.
+OTP	WHATSAPP	false	Your WhatsApp code: 482-917. Don't share this code with others
+OTP	VK-DLHVRY	false	OTP 5521 for delivery of your order. Share with agent only at doorstep. Order value Rs 899 COD.
+OFFER	VM-HDFCBK-P	false	Pre-approved Personal Loan of Rs.5,00,000 for you at 10.49% p.a. Instant disbursal! Click bit.ly/hdfc-pl-xx to apply. T&C apply. -HDFC Bank
+OFFER	AX-AMAZON-P	false	Big Savings Days! Up to 70% off on electronics + Extra Rs 1000 instant discount with ICICI cards. Shop now: amzn.in/sale
+OFFER	JM-SWIGGY-P	false	Hungry? Get FLAT Rs 125 OFF on orders above Rs 299. Use code SWIGGYIT. Valid till 12 Dec. Order now!
+OFFER	BZ-AIRTEL-P	false	Dear Customer, upgrade to Airtel Rs 599 plan: 2GB/day, unlimited calls, 84 days. Recharge now on Airtel Thanks app.
+OFFER	VK-ICICIB-P	false	Dear Customer, you have a pre-approved credit limit of Rs 3,00,000 on ICICI Bank Credit Card. Apply at icicibank.com/cc. T&C apply
+OFFER	AD-MYNTRA	false	End of Reason Sale is LIVE! Min 50-80% OFF on top brands. Extra Rs 200 off on first order with code NEW200. Shop: myntra.com/eors
+OFFER	TX-ZOMATO-P	false	Get Rs 100 cashback on your next 3 orders with Zomato Gold. Offer ends tonight!
+OFFER	AM-BAJFIN-P	false	Bajaj Finserv: Get Instant Loan upto Rs 25 Lakh. EMI starting Rs 1,999/month. Apply in 5 mins at bfl.in/loan
+OFFER	CP-JIOSVC	false	Jio Welcome Offer: Recharge with Rs 349 and get 5G unlimited data + JioCinema free for 28 days. Visit jio.com
+OFFER	VM-KOTAKB-P	false	Earn 5% cashback on all UPI spends this month with Kotak 811 debit card. Spend Rs 10,000+ and win Rs 500 voucher. T&C
+OFFER	BX-PHONEPE	false	Congrats! You have a scratch card worth up to Rs 1000. Pay your electricity bill via PhonePe and win. Open app to claim.
+OFFER	JD-DOMINO-P	false	Buy 1 Get 1 FREE on medium pizzas at Dominos! Use code BOGO. Order via app or dominos.co.in. Valid today only.
+OFFER	AX-FLPKRT-P	false	Your Flipkart wishlist item is now at Rs 14,999 (was Rs 18,999). Grab it before it is gone! fkrt.cc/abc12
+OFFER	VM-SBICRD-P	false	SBI Card: Convert your Rs 20,000 purchase into easy EMI at 13% p.a. No processing fee. Reply EMI to 56767 or call 1860 180 1290
+OFFER	AD-TATAPL	false	Tata Play: Recharge for 12 months and get 2 months FREE! Pack from Rs 299/month. Recharge at tataplay.com/offer
+OFFER	QP-MAKEMT-P	false	Flights to Goa starting Rs 2,999! Book by 15 Dec and save extra Rs 500 with MMTGOA. T&C apply.
+OFFER	VM-INDMNY	false	Indiamart Money: Your business loan of Rs 10,00,000 is ready. Rate from 1.2% pm. Apply now: indm.ny/bl
+OFFER	TX-CRED-P	false	Pay your credit card bill on CRED and win up to Rs 5,000 cashback. Rewards credited instantly. Tap to pay.
+OFFER	VK-LENSKT-P	false	Lenskart Gold Sale: 2 pairs @ Rs 999 + Free eye test at home. Book now lenskart.com/gold
+OFFER	BZ-BOOKMS-P	false	Book tickets for Dhurandhar 2 and get Rs 150 off on 2 tickets. Code: FLAT150. BookMyShow
+BILL_UPDATE	VM-HDFCBK	false	HDFC Bank Credit Card XX8890: Statement dated 05-DEC-26. Total Amt Due Rs.18,540.00, Min Due Rs.930.00, Due Date 25-DEC-26. Pay via NetBanking/PayZapp.
+BILL_UPDATE	AX-AIRTEL	false	Dear Customer, your Airtel postpaid bill of Rs 799.00 for 9876501234 is generated. Pay by 20-Dec-26 to avoid late fee. Pay at airtel.in/pay
+BILL_UPDATE	JM-BSESDL-G	false	Dear Consumer, your electricity bill of Rs.1,846.00 for CA No 1234567890 is due on 18-12-2026. Pay online at bsesdelhi.com. Ignore if paid
+BILL_UPDATE	VK-ICICIB	false	Reminder: Your autopay of Rs.649.00 to NETFLIX will be debited from ICICI Bank A/c XX812 on 12-Dec-26. Ensure sufficient balance.
+BILL_UPDATE	AD-AMAZON-S	false	Your Amazon order #405-9988776-1234567 has been shipped and will arrive by Mon, 14 Dec. Track: amzn.in/track
+BILL_UPDATE	CP-IRCTCS	false	PNR 4521098765 confirmed. Train 12951 MUMBAI RAJDHANI, 15-Dec-26, 17:00 from NDLS to BCT. Coach B2 Berth 34. Fare Rs 2,845. Happy journey.
+BILL_UPDATE	BZ-DELHVY	false	Your Delhivery shipment AWB 1234567890 is out for delivery today. Delivery agent: Manoj 9812300045. Amount to pay Rs 0.
+BILL_UPDATE	TX-LICIND	false	Dear Policyholder, premium of Rs.12,500 for LIC Policy No 7654XXXXX is due on 28-12-2026. Pay at licindia.in to keep policy in force.
+BILL_UPDATE	VM-INCTAX-G	false	Dear Taxpayer, your ITR for AY 2026-27 has been processed. Refund of Rs 8,420 will be credited to your bank account. -Income Tax Department
+BILL_UPDATE	AX-JIOFBR	false	Your JioFiber bill of Rs 1,179 is due on 14-Dec. Pay now via MyJio app to avoid service disruption.
+BILL_UPDATE	QP-SWIGGY	false	Your Swiggy order #8821 has been picked up by Ramesh and will reach you in 15 mins. Order total Rs 412.
+BILL_UPDATE	VK-GASLPG	false	Your LPG cylinder refill booking is confirmed. Delivery by 11-Dec-26. Amount payable Rs 903.50. Please keep exact change.
+BILL_UPDATE	JD-BKMYSH	false	Booking confirmed! Dhurandhar 2, PVR Select City, 12-Dec 21:15, Seats F7,F8. Booking ID BMS7712345. Total Rs 700.
+BILL_UPDATE	BX-VIINFO	false	Vi: Your Vi postpaid bill of Rs 499.00 is due on 16-Dec-26. Pay via Vi app. Ignore if already paid.
+BILL_UPDATE	AM-SBICRD	false	SBI Card: Your minimum amount due Rs 1,250 on card XX2201 is due on 19-Dec-26. Late payment charges apply. Pay at sbicard.com
+BILL_UPDATE	VM-HDFCBK	false	Dear Customer, your SI mandate for Rs 2,000 for LIC will be debited on 15-Dec-26 from A/c XX4521. Maintain sufficient balance.
+BILL_UPDATE	AD-MCDWTR-G	false	Dear Customer, water bill for K No 33021 for Rs 420 is pending. Last date 20-12-2026. Pay at jalboard.gov.in. -Delhi Jal Board
+BILL_UPDATE	CP-MAKEMT	false	Your flight 6E-512 DEL-BOM on 18 Dec has been rescheduled to 09:45. Web check-in opens 48 hrs prior. Check mytrip.com
+BILL_UPDATE	TX-ECHALN-G	false	e-Challan No DL1234567 of Rs 500 generated for vehicle DL3CAB1234 on 05-12-2026. Pay at echallan.parivahan.gov.in
+BILL_UPDATE	VM-TATAPW	false	Tata Power: Meter reading for Dec is 4567 units. Bill Rs 2,310 will be generated on 15-Dec. Pay online to get 1% discount.
+SPAM	+919312345001	false	Dear customer your SBI YONO account will be BLOCKED today. Update KYC immediately: http://sbi-kyc-update.xyz/login
+SPAM	+917000123456	false	Congratulations! You have won Rs 25,00,000 in KBC Lottery. Contact Mr. Rana on WhatsApp 9000012345 with your Aadhaar to claim.
+SPAM	+919876000111	false	Part time job offer: earn Rs 5000-8000 daily from home, just like YouTube videos. Join WhatsApp: wa.me/919000011122
+SPAM	+918800998877	false	Your electricity connection will be disconnected tonight 9:30 PM due to unpaid bill. Call officer 9811998877 immediately.
+SPAM	ZX-HDFCBK	false	HDFC Bank: Your account is suspended. Verify PAN now at http://hdfc-secure-verify.top/kyc or account will be closed in 24 hrs.
+SPAM	+919555000222	false	Instant loan Rs 50,000 approved without CIBIL. Pay processing fee Rs 1,500 first. Apply: loan4u-fast.in
+SPAM	+917428111999	false	Your parcel is held at Delhi customs. Pay Rs 2,350 clearance fee to release: http://india-post-track.cc/pay
+SPAM	+918010101010	false	Dear user Your Paytm KYC has expired. Account will be frozen. Click paytm-kyc-now.com to update PAN card.
+SPAM	+919211000333	false	Earn Rs 3000 per day by rating Amazon products. No investment. Message us on Telegram t.me/earnfast247
+SPAM	AB-ICICIB	false	ICICI Bank: Rs 49,999 debited from your account for iPhone purchase. If not you, click http://icici-dispute.live/cancel to cancel now.
+SPAM	+919990011223	false	Congrats you are selected for Dream11 lucky draw prize 10 lakh. Pay Rs 999 registration fee to receive. Call 9990011223
+SPAM	+916200123456	false	Dear customer your Airtel SIM will be deactivated in 2 hrs due to incomplete KYC. Call 8800123456 to verify immediately.
+SPAM	+918999000777	false	Hi, are you interested in work from home? Like Instagram posts and get Rs 150 per task. Reply YES
+SPAM	+917303030303	false	URGENT: Your Aadhaar is linked to illegal activity. CBI officer will call you. Do not disconnect. Pay fine Rs 15,000 to avoid arrest.
+SPAM	VK-AXISBK	false	Axis Bank Credit card reward points worth Rs 9,850 expire today! Redeem now: http://axis-rewards-claim.in/r
+SPAM	+919777888999	false	Your Amazon order of Rs 38,999 for Samsung TV is confirmed. Not you? Call customer care 9777888999 to cancel immediately.
+SPAM	+918555123987	false	Tax refund of Rs 24,560 pending. Submit bank details at incometax-refund-gov.in to receive within 24 hours.
+SPAM	+919898989898	false	Hot girls in your city, chat now. Pay Rs 500 membership. Call 9898989898 18+
+SPAM	+917601234500	false	You have received Rs 10,000 on PhonePe by mistake. Please return it to 7601234500 urgently, else legal action will be taken.
+SPAM	+917777666655	false	Limited seats! Double your money in 7 days with crypto trading. Guaranteed 100% returns. Join VIP group wa.me/917777666655
