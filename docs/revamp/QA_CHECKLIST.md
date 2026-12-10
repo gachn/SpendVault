@@ -1,4 +1,4 @@
-# SpendVault 2.0 — manual QA checklist
+# SpendVault — manual QA checklist
 
 Run on all three: **Pixel** (stock Android 14/15), **Samsung** (One UI, dual-SIM), **Xiaomi** (HyperOS/MIUI, dual-SIM).
 Use a debug build unless a step says otherwise. Mark each box per device: ✅ pass · ❌ fail (file a bug) · ➖ n/a.
@@ -7,7 +7,7 @@ Use a debug build unless a step says otherwise. Mark each box per device: ✅ pa
 
 | # | Check | Pixel | Samsung | Xiaomi |
 |---|-------|:-----:|:-------:|:------:|
-| 1.1 | Fresh install opens the 3-step intro: inbox preview → OTP card with copy icon → privacy step | | | |
+| 1.1 | Cold start shows the splash (teal vault mark on dark background) that fades into the 3-step intro: inbox preview → OTP card with copy icon → privacy step | | | |
 | 1.2 | Privacy step shows the exact copy and "Privacy & data sharing" opens the Privacy screen; Back returns to the intro | | | |
 | 1.3 | "Skip" and "Get started" both land on "Set SpendVault as your SMS app" (Step 2 of 2) | | | |
 | 1.4 | "Set as default SMS app" shows the system role dialog; accepting then asks for Contacts + Notifications | | | |
@@ -39,7 +39,7 @@ Use a debug build unless a step says otherwise. Mark each box per device: ✅ pa
 | 3.5 | Dual-SIM: SIM picker appears; message goes out on the chosen SIM; received SMS show the right SIM | ➖ | | |
 | 3.6 | Airplane mode send → Failed; tap the bubble retries | | | |
 | 3.7 | Messages sent from SpendVault appear in the stock app's history (and vice versa in Companion mode) | | | |
-| 3.8 | Search finds a word inside an old 1.x message | | | |
+| 3.8 | Search finds a word inside an old imported message | | | |
 
 ## 4. OTPs
 
@@ -70,18 +70,16 @@ Use a debug build unless a step says otherwise. Mark each box per device: ✅ pa
 | 6.3 | Transaction notification tap opens Transaction detail | | | |
 | 6.4 | Editing category in Transaction detail reflects in Finance totals | | | |
 
-## 7. Migration from 1.x
+## 7. Upgrade over an existing install (database migration)
 
-Install the last 1.x build, import SMS, create a budget and a goal, enable app lock. Then install the 2.0 build over it (no uninstall).
+Install an older internal build (DB v21), import SMS, create a budget and a goal, enable app lock. Then install the current build over it (no uninstall).
 
 | # | Check | Pixel | Samsung | Xiaomi |
 |---|-------|:-----:|:-------:|:------:|
 | 7.1 | App opens without crash; app lock still asks for unlock | | | |
-| 7.2 | Shows "What's new in 2.0" (not the full onboarding) with "Set as default SMS app" / "Not now" | | | |
-| 7.3 | All 1.x transactions, budgets, goals, categories and settings are intact | | | |
-| 7.4 | 1.x bank SMS show in the Messages inbox, read, grouped by sender, with red/green chips | | | |
-| 7.5 | After the Telephony import finishes, no duplicate messages per thread | | | |
-| 7.6 | "Not now" keeps the app fully usable in Companion mode | | | |
+| 7.2 | All transactions, budgets, goals, categories and settings are intact | | | |
+| 7.3 | Existing bank SMS show in the Messages inbox, read, grouped by sender, with red/green chips | | | |
+| 7.4 | After the Telephony import finishes, no duplicate messages per thread | | | |
 
 ## 8. Lock and privacy
 

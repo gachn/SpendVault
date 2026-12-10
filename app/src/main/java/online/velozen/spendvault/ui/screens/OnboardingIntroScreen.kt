@@ -64,17 +64,16 @@ import online.velozen.spendvault.ui.theme.JakartaSans
 import online.velozen.spendvault.ui.theme.LL2
 
 /**
- * SpendVault 2.0 first-run flow (SPEC §10 P0-f, Onboarding + DefaultSmsRole artboards):
+ * First-run flow (SPEC §10 P0-f, Onboarding + DefaultSmsRole artboards):
  * a three-step intro (inbox, OTPs, privacy), then the default-SMS-app setup step. Declining the
  * role falls back to Companion mode (SPEC §3): read-only SMS access, sending goes through the
- * system SMS app. Either way the flow marks onboarding and the 2.0 intro complete.
+ * system SMS app. Either way the flow marks onboarding complete.
  */
 @Composable
-fun OnboardingV2Flow(container: AppContainer, onOpenPrivacy: () -> Unit) {
+fun OnboardingFlow(container: AppContainer, onOpenPrivacy: () -> Unit) {
     var stage by rememberSaveable { mutableStateOf(0) } // 0 = intro, 1 = setup
     val finish = {
         container.settingsStore.setOnboardingCompleted(true)
-        container.settingsStore.setV2IntroSeen(true)
     }
     if (stage == 0) {
         OnboardingIntro(onOpenPrivacy = onOpenPrivacy, onDone = { stage = 1 })
@@ -85,43 +84,6 @@ fun OnboardingV2Flow(container: AppContainer, onOpenPrivacy: () -> Unit) {
             stepLabel = "Step 2 of 2 · Setup",
             onBack = { stage = 0 },
             onFinished = finish,
-        )
-    }
-}
-
-/**
- * 1.x → 2.0 upgrade: a short "what's new" plus the default-app prompt instead of the full
- * onboarding. 1.x users already granted READ_SMS, so declining leaves them in Companion mode.
- */
-@Composable
-fun WhatsNewScreen(container: AppContainer, onOpenPrivacy: () -> Unit) {
-    val actions = rememberSmsSetupActions(container) { container.settingsStore.setV2IntroSeen(true) }
-    OnboardingSurface {
-        Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
-        ) {
-            Spacer(Modifier.height(24.dp))
-            Text("NEW IN 2.0", color = LL2.Primary, fontFamily = InterSans, fontSize = 12.sp, letterSpacing = 1.2.sp)
-            Spacer(Modifier.height(8.dp))
-            Heading("SpendVault is now your SMS app")
-            Spacer(Modifier.height(10.dp))
-            Body("Everything you had is still here. Your texts now live next to your money.")
-            Spacer(Modifier.height(20.dp))
-            BenefitCard(
-                listOf(
-                    Benefit(Icons.Outlined.Inbox, "One inbox, sorted", "Chats, bank alerts and OTPs in their own tabs"),
-                    Benefit(Icons.Outlined.Sms, "Money in colour", "Spent in red, received in green, right in the chat"),
-                    Benefit(Icons.Outlined.ContentCopy, "OTP vault", "Codes pulled out with a countdown, copied in one tap"),
-                ),
-            )
-            Spacer(Modifier.height(16.dp))
-            PrivacyFooter(onOpenPrivacy)
-        }
-        SetupButtons(
-            primary = "Set as default SMS app",
-            onPrimary = actions.makeDefault,
-            secondary = "Not now — keep read-only mode",
-            onSecondary = actions.useCompanion,
         )
     }
 }

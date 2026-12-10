@@ -128,7 +128,7 @@ fun InboxScreen(
         },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
-            ImportProgressBanner()
+            online.velozen.spendvault.ui.components.SyncStatusBanner()
             if (!isDefaultSmsApp) CompanionBanner(onMakeDefault)
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
@@ -234,51 +234,6 @@ internal fun BackBar(title: String, onBack: () -> Unit, actions: @Composable () 
         actions = { actions() },
         colors = TopAppBarDefaults.topAppBarColors(containerColor = LL2.Bg),
     )
-}
-
-/**
- * First-launch Telephony import (SPEC §5.1): shows "Importing messages… done / total" while the
- * full [TelephonySyncWorker] runs, so an empty-looking inbox is explained. Hidden otherwise.
- */
-@Composable
-private fun ImportProgressBanner() {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val infos by remember(context) {
-        androidx.work.WorkManager.getInstance(context)
-            .getWorkInfosForUniqueWorkFlow(online.velozen.spendvault.sms.sync.TelephonySyncWorker.FULL_WORK)
-    }.collectAsState(initial = emptyList())
-    val running = infos.firstOrNull { it.state == androidx.work.WorkInfo.State.RUNNING } ?: return
-    val done = running.progress.getInt(online.velozen.spendvault.sms.sync.TelephonySyncWorker.KEY_DONE, 0)
-    val total = running.progress.getInt(online.velozen.spendvault.sms.sync.TelephonySyncWorker.KEY_TOTAL, 0)
-    Column(
-        modifier = Modifier
-            .padding(horizontal = 16.dp, vertical = 4.dp)
-            .fillMaxWidth()
-            .clip(LL2.RadiusCard)
-            .background(LL2.Surface1)
-            .padding(12.dp),
-    ) {
-        Text(
-            if (total > 0) "Importing your messages… $done of $total" else "Importing your messages…",
-            color = LL2.TextMuted,
-            fontSize = 13.sp,
-        )
-        Spacer(Modifier.size(8.dp))
-        if (total > 0) {
-            androidx.compose.material3.LinearProgressIndicator(
-                progress = { (done.toFloat() / total).coerceIn(0f, 1f) },
-                modifier = Modifier.fillMaxWidth(),
-                color = LL2.Primary,
-                trackColor = LL2.Surface2,
-            )
-        } else {
-            androidx.compose.material3.LinearProgressIndicator(
-                modifier = Modifier.fillMaxWidth(),
-                color = LL2.Primary,
-                trackColor = LL2.Surface2,
-            )
-        }
-    }
 }
 
 @Composable

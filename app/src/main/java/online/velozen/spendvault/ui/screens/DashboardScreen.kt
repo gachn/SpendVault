@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -113,7 +114,7 @@ fun DashboardScreen(
         .take(3)
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize().background(LL2.Bg),
+        modifier = Modifier.fillMaxSize().background(LL2.Bg).statusBarsPadding(),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
@@ -139,6 +140,9 @@ fun DashboardScreen(
                 }
             }
         }
+
+        // SMS import / transaction-reading progress (shared with Messages)
+        item { online.velozen.spendvault.ui.components.SyncStatusBanner() }
 
         // Month switcher
         item {

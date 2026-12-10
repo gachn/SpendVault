@@ -176,6 +176,8 @@ class MessageRepository(
 
     suspend fun unclassified(afterId: Long, limit: Int): List<MessageEntity> = messageDao.unclassified(afterId, limit)
 
+    suspend fun unclassifiedCount(): Int = messageDao.unclassifiedCount()
+
     suspend fun updateCategories(updates: Map<Long, String>) = db.withTransaction {
         updates.forEach { (id, category) -> messageDao.updateCategory(id, category) }
     }

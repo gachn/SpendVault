@@ -124,8 +124,7 @@ import online.velozen.spendvault.ui.screens.MerchantsScreen
 import online.velozen.spendvault.ui.screens.PatternsScreen
 import online.velozen.spendvault.ui.screens.SendersScreen
 import online.velozen.spendvault.ui.screens.OnboardingScreen
-import online.velozen.spendvault.ui.screens.OnboardingV2Flow
-import online.velozen.spendvault.ui.screens.WhatsNewScreen
+import online.velozen.spendvault.ui.screens.OnboardingFlow
 import online.velozen.spendvault.ui.screens.ReviewScreen
 import online.velozen.spendvault.ui.screens.SettingsScreen
 import online.velozen.spendvault.ui.screens.SubscriptionsScreen
@@ -201,21 +200,8 @@ fun SpendVaultRoot(
     var detectedPatternSingle by remember { mutableStateOf<DetectedPatternSingle?>(null) }
     var detectedPatternBulk by remember { mutableStateOf<List<DetectedPatternSingle>?>(null) }
 
+    // SMS import / parsing progress is shown by the shared SyncStatusBanner (Messages, Finance).
     val processingProgress by container.smsProcessor.progress.collectAsState()
-    var showProgressPopup by remember { mutableStateOf(false) }
-
-    // Overall SMS progress: total PARSED vs total SMS count (persists across screen switches)
-    val parsedCountFlow = remember { container.rawSmsDao.observeParsedCount() }
-    val parsedCount by parsedCountFlow.collectAsState(initial = 0)
-    val totalCountFlow = remember { container.rawSmsDao.observeTotalCount() }
-    val totalCount by totalCountFlow.collectAsState(initial = 0)
-
-    // SMS queued for the Premium AI batch (PENDING_AI) but not yet picked up by
-    // AiSmsBatchWorker — e.g. still inside its debounce window, or waiting for WorkManager to run
-    // it. Without this, the progress popup only appears once the worker is actually mid-call,
-    // leaving a silent gap where messages are visibly stuck with no feedback.
-    val pendingAiCountFlow = remember { container.rawSmsDao.observeCountByStatus(RawStatus.PENDING_AI) }
-    val pendingAiCount by pendingAiCountFlow.collectAsState(initial = 0)
 
     // "AI is analysing…" banner: shown while auto-categorisation runs, unless the user turned it off.
     val aiRunning by container.aiCategorizer.running.collectAsState()
@@ -231,26 +217,11 @@ fun SpendVaultRoot(
     val primaryCurrency = currencyPrefs.primaryCurrencyOverride ?: detectedCurrency
 
     LaunchedEffect(processingProgress.isProcessing) {
-        if (processingProgress.isProcessing) {
-            showProgressPopup = true
-        } else {
+        if (!processingProgress.isProcessing) {
             // A batch just finished (or none has run yet this session) — re-check whether the
             // resolved primary currency should change now that more transactions may exist, and
             // keep amountBaseMinor consistent with it.
             container.refreshPrimaryCurrency()
-        }
-    }
-
-    // Surface the popup as soon as SMS are queued for the AI batch, even before the debounced
-    // worker actually starts running (isProcessing is false the whole time it's just waiting).
-    LaunchedEffect(pendingAiCount) {
-        if (pendingAiCount > 0) showProgressPopup = true
-    }
-
-    // Show progress popup when there are unprocessed SMS (parsed count < total count)
-    LaunchedEffect(parsedCount, totalCount) {
-        if (parsedCount < totalCount && totalCount > 0) {
-            showProgressPopup = true
         }
     }
 
@@ -473,75 +444,6 @@ fun SpendVaultRoot(
                 )
             }
 
-            // Processing progress — shows overall SMS parsing progress (PARSED vs total SMS count)
-            // Persists across screen switches and shows the complete picture of SMS processing.
-            // Only visible when there's active processing or pending SMS to process.
-            val isQueuedOnly = !processingProgress.isProcessing && pendingAiCount > 0
-            val hasUnprocessed = (parsedCount < totalCount) || isQueuedOnly
-            if (showProgressPopup && hasUnprocessed) {
-                val displayCurrent = parsedCount
-                val displayTotal = totalCount
-                Surface(
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .padding(top = 90.dp, start = 16.dp, end = 16.dp)
-                        .fillMaxWidth(0.9f),
-                    color = MaterialTheme.colorScheme.surface,
-                    shape = RoundedCornerShape(12.dp),
-                    tonalElevation = 6.dp,
-                    shadowElevation = 8.dp,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = if (isQueuedOnly) "SMS queued for AI analysis…" else "Processing SMS…",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = "$displayCurrent / $displayTotal parsed",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                            val fraction = if (displayTotal > 0) {
-                                displayCurrent.toFloat() / displayTotal.toFloat()
-                            } else 0f
-                            LinearProgressIndicator(
-                                progress = { fraction },
-                                modifier = Modifier.fillMaxWidth(),
-                                color = MaterialTheme.colorScheme.primary,
-                                trackColor = MaterialTheme.colorScheme.surfaceVariant,
-                            )
-                        }
-                        IconButton(
-                            onClick = { showProgressPopup = false },
-                            modifier = Modifier.size(24.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Close,
-                                contentDescription = "Close",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
-            }
         }
     }
 }
@@ -570,7 +472,7 @@ private fun PermissionGate(factory: SpendVaultViewModelFactory, content: @Compos
         ?.status?.isGranted ?: true
     var requested by rememberSaveable { mutableStateOf(false) }
     var showPrivacy by rememberSaveable { mutableStateOf(false) }
-    val onboarded = hasCompletedOnboarding.hasCompletedOnboarding && hasCompletedOnboarding.v2IntroSeen
+    val onboarded = hasCompletedOnboarding.hasCompletedOnboarding
 
     LaunchedEffect(smsGranted) {
         if (smsGranted) {
@@ -579,7 +481,7 @@ private fun PermissionGate(factory: SpendVaultViewModelFactory, content: @Compos
         }
     }
     LaunchedEffect(smsGranted, notifGranted) {
-        // The v2 setup step asks for notifications itself; only re-ask once onboarding is done.
+        // The setup step asks for notifications itself; only re-ask once onboarding is done.
         if (onboarded && smsGranted && !notifGranted) permState.launchMultiplePermissionRequest()
     }
 
@@ -588,13 +490,9 @@ private fun PermissionGate(factory: SpendVaultViewModelFactory, content: @Compos
             BackHandler { showPrivacy = false }
             PrivacyDataScreen(viewModel<SettingsViewModel>(factory = factory), onBack = { showPrivacy = false })
         }
-        // Fresh install: 2.0 intro → default-SMS-app setup (Companion mode if declined).
+        // First run: intro → default-SMS-app setup (Companion mode if declined).
         !hasCompletedOnboarding.hasCompletedOnboarding -> {
-            OnboardingV2Flow(container, onOpenPrivacy = { showPrivacy = true })
-        }
-        // 1.x upgrade: short what's-new + default-app prompt, not the full onboarding.
-        !hasCompletedOnboarding.v2IntroSeen -> {
-            WhatsNewScreen(container, onOpenPrivacy = { showPrivacy = true })
+            OnboardingFlow(container, onOpenPrivacy = { showPrivacy = true })
         }
         smsGranted -> {
             content()
@@ -649,19 +547,9 @@ private fun MainScaffold(
     var pendingCategoryFilter by remember { mutableStateOf<Long?>(null) }
 
     val detailVm = viewModel<TransactionDetailViewModel>(factory = factory)
-    // Review queue is deferred in 2.0 (SPEC §10 P0-e): its route and code stay, but nothing links to it.
+    // Review queue is deferred (SPEC §10 P0-e): its route and code stay, but nothing links to it.
 
-    val context = LocalContext.current
-    val workInfos by remember(context) {
-        WorkManager.getInstance(context).getWorkInfosForUniqueWorkFlow(SmsSyncWorker.IMPORT_WORK)
-    }.collectAsState(initial = emptyList())
-    val scanProgress: Float? = workInfos.firstOrNull()?.let { info ->
-        if (info.state == WorkInfo.State.RUNNING) {
-            val done  = info.progress.getInt(SmsSyncWorker.KEY_DONE, 0)
-            val total = info.progress.getInt(SmsSyncWorker.KEY_TOTAL, 0)
-            if (total > 0) done.toFloat() / total else 0f
-        } else null
-    }
+    // SmsSyncWorker scan progress lives in the shared SyncStatusBanner (Messages, Finance).
 
     // Hide bottom nav on secondary screens
     val showBottomNav = Dest.entries.any { it.route == currentRoute }
@@ -712,23 +600,6 @@ private fun MainScaffold(
                                 )
                             }
                         }
-                    }
-                }
-                
-                if (scanProgress != null) {
-                    if (scanProgress > 0f) {
-                        LinearProgressIndicator(
-                            progress = { scanProgress },
-                            modifier = Modifier.fillMaxWidth(),
-                            color = MaterialTheme.colorScheme.primary,
-                            trackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        )
-                    } else {
-                        LinearProgressIndicator(
-                            modifier = Modifier.fillMaxWidth(),
-                            color = MaterialTheme.colorScheme.primary,
-                            trackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        )
                     }
                 }
             }

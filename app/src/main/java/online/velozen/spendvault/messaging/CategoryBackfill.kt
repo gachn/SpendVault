@@ -14,7 +14,7 @@ class CategoryBackfill(
 ) {
 
     /** Returns the number of messages classified. */
-    suspend fun run(batchSize: Int = 500): Int {
+    suspend fun run(batchSize: Int = 500, onProgress: suspend (classified: Int) -> Unit = {}): Int {
         var afterId = 0L
         var total = 0
         while (true) {
@@ -25,6 +25,7 @@ class CategoryBackfill(
             repository.updateCategories(updates)
             total += batch.size
             afterId = batch.last().id
+            onProgress(total)
         }
         if (total > 0) repository.refreshAllCategories()
         resolveNames()

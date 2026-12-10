@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import com.google.firebase.FirebaseApp
@@ -57,7 +58,17 @@ class MainActivity : FragmentActivity() {
     private val settingsStore by lazy { (application as SpendVaultApp).container.settingsStore }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        val splash = installSplashScreen()
         super.onCreate(savedInstanceState)
+        // Exit: the mark lifts and fades while the splash dissolves into the first screen.
+        // iconView is null when the system hands over a splash without an icon (e.g. warm start),
+        // so the icon animation is best effort and the fade always runs.
+        splash.setOnExitAnimationListener { provider ->
+            provider.view.animate().alpha(0f).setDuration(260L).withEndAction { provider.remove() }.start()
+            runCatching { provider.iconView }.getOrNull()?.let { icon ->
+                icon.animate().scaleX(1.12f).scaleY(1.12f).translationY(-icon.height * 0.08f).setDuration(260L).start()
+            }
+        }
 
         FirebaseApp.initializeApp(this)
         FirebaseCrashlytics.getInstance().setCrashlyticsCollectionEnabled(true)

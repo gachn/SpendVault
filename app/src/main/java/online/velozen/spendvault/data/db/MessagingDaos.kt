@@ -125,6 +125,9 @@ interface MessageDao {
     @Query("SELECT * FROM messages WHERE category IS NULL AND direction = 'IN' AND id > :afterId ORDER BY id ASC LIMIT :limit")
     suspend fun unclassified(afterId: Long, limit: Int): List<MessageEntity>
 
+    @Query("SELECT COUNT(*) FROM messages WHERE category IS NULL AND direction = 'IN'")
+    suspend fun unclassifiedCount(): Int
+
     @Query("UPDATE messages SET category = :category WHERE threadId = :threadId AND direction = 'IN'")
     suspend fun updateThreadCategory(threadId: Long, category: String)
 

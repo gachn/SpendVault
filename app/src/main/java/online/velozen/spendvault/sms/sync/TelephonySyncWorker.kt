@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.database.Cursor
+import android.os.SystemClock
 import android.provider.Telephony
 import androidx.core.content.ContextCompat
 import androidx.work.CoroutineWorker
@@ -41,6 +42,7 @@ class TelephonySyncWorker(
         val full = inputData.getString(KEY_MODE) == MODE_FULL
 
         return runCatching {
+            val started = SystemClock.elapsedRealtime()
             val minId = if (full) 0L else (repo.maxProviderId() ?: 0L)
             val snapshot = repo.syncSnapshot()
             val known = snapshot.knownProviderIds.toHashSet()
@@ -50,7 +52,7 @@ class TelephonySyncWorker(
 
             query(minId)?.use { cursor ->
                 val total = cursor.count
-                setProgress(workDataOf(KEY_DONE to 0, KEY_TOTAL to total))
+                setProgress(workDataOf(KEY_PHASE to PHASE_COPY, KEY_DONE to 0, KEY_TOTAL to total))
                 val reader = RowReader(cursor)
                 val batch = ArrayList<ProviderSms>(BATCH_SIZE)
                 suspend fun flush() {
@@ -64,7 +66,7 @@ class TelephonySyncWorker(
                     }
                     done += batch.size
                     batch.clear()
-                    setProgress(workDataOf(KEY_DONE to done, KEY_TOTAL to total))
+                    setProgress(workDataOf(KEY_PHASE to PHASE_COPY, KEY_DONE to done, KEY_TOTAL to total))
                 }
                 while (cursor.moveToNext()) {
                     batch += reader.read()
@@ -72,11 +74,25 @@ class TelephonySyncWorker(
                 }
                 flush()
             }
+            val copyMs = SystemClock.elapsedRealtime() - started
+            // Copy done: switch the UI from "N of N" to an "organising" step for the tail work.
+            setProgress(workDataOf(KEY_PHASE to PHASE_ORGANIZE, KEY_DONE to 0, KEY_TOTAL to 0))
             // Link newly mirrored SMS to the finance pipeline's raw_sms / transactions.
+            val linkStart = SystemClock.elapsedRealtime()
             repo.linkFinance()
+            val linkMs = SystemClock.elapsedRealtime() - linkStart
             // Smart-inbox categories for imported / 1.x-backfilled rows (SPEC §5.2), best effort.
-            runCatching { container.categoryBackfill.run() }
-                .onFailure { AppLog.e("TelephonySyncWorker: category backfill failed", throwable = it) }
+            val sortStart = SystemClock.elapsedRealtime()
+            val toSort = runCatching { repo.unclassifiedCount() }.getOrDefault(0)
+            runCatching {
+                container.categoryBackfill.run { sorted ->
+                    setProgress(workDataOf(KEY_PHASE to PHASE_ORGANIZE, KEY_DONE to sorted, KEY_TOTAL to toSort))
+                }
+            }.onFailure { AppLog.e("TelephonySyncWorker: category backfill failed", throwable = it) }
+            AppLog.i(
+                "TelephonySyncWorker: timings copy=${copyMs}ms link=${linkMs}ms " +
+                    "sort=${SystemClock.elapsedRealtime() - sortStart}ms (sorted=$toSort)",
+            )
             if (full) container.messagingSyncStore.setInitialSyncDone(true)
             AppLog.i("TelephonySyncWorker: mode=${if (full) "full" else "incremental"} scanned=$done inserted=$inserted")
             inserted
@@ -128,6 +144,10 @@ class TelephonySyncWorker(
         const val MODE_FULL = "full"
         const val MODE_INCREMENTAL = "incremental"
         const val KEY_DONE = "done"
+        /** [PHASE_COPY] while rows are copied (done/total = messages), then [PHASE_ORGANIZE]. */
+        const val KEY_PHASE = "phase"
+        const val PHASE_COPY = "copy"
+        const val PHASE_ORGANIZE = "organize"
         const val KEY_TOTAL = "total"
 
         /** Unique-work names; observe [FULL_WORK] with WorkManager for the import progress UI. */

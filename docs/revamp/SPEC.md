@@ -1,4 +1,4 @@
-# SpendVault 2.0 — All-in-One SMS Organizer + Finance Tracker
+# SpendVault — All-in-One SMS Organizer + Finance Tracker
 
 **Status:** Draft v2 · 2026-12-10 (design review comments + mask-first privacy decision)
 **Owner:** Gaurav Chauhan

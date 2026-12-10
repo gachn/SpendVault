@@ -10,4 +10,14 @@
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar" tools:targetApi="27">false</item>
     </style>
+
+    <!-- Launch theme: Android 12+ system splash (backported by core-splashscreen).
+         Dark Luminous Ledger background with the vault mark, then hands over to
+         Theme.SpendVault before the first Compose frame. -->
+    <style name="Theme.SpendVault.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/ll_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_mark</item>
+        <item name="windowSplashScreenAnimationDuration">300</item>
+        <item name="postSplashScreenTheme">@style/Theme.SpendVault</item>
+    </style>
 </resources>

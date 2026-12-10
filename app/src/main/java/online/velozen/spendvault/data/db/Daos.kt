@@ -76,6 +76,13 @@ interface RawSmsDao {
     @Query("SELECT COUNT(*) FROM raw_sms")
     suspend fun count(): Int
 
+    /**
+     * Live count of SMS the finance pipeline has not finished with yet. PARSED, UNPARSED and
+     * IGNORED are all final, so progress is `total - unfinished`, not the PARSED count.
+     */
+    @Query("SELECT COUNT(*) FROM raw_sms WHERE status IN ('${RawStatus.PENDING}', '${RawStatus.PENDING_AI}')")
+    fun observeUnfinishedCount(): Flow<Int>
+
     /** Live count of all SMS rows — used for progress tracking across the entire SMS corpus. */
     @Query("SELECT COUNT(*) FROM raw_sms")
     fun observeTotalCount(): Flow<Int>
