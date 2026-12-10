@@ -58,9 +58,13 @@ class MessagingUiLogicTest {
     }
 
     @Test fun notificationPolicy_amounts() {
-        assertEquals("+ ₹10.00 Credited", NotificationPolicy.amountLabel("CREDIT", "₹10.00"))
-        assertEquals("\u2212 ₹10.00 Debited", NotificationPolicy.amountLabel("DEBIT", "₹10.00"))
-        assertNull(NotificationPolicy.amountLabel(null, "₹10.00"))
+        assertEquals("₹10 credited", NotificationPolicy.amountLabel("CREDIT", 1000, "INR"))
+        assertEquals("₹2,340 debited", NotificationPolicy.amountLabel("DEBIT", 234000, "INR"))
+        assertEquals("₹499 refunded", NotificationPolicy.amountLabel("CREDIT", 49900, "INR", "Refund of Rs 499 processed"))
+        assertNull(NotificationPolicy.amountLabel(null, 1000, "INR"))
+        assertNull(NotificationPolicy.amountColor(null))
+        assertTrue(NotificationPolicy.canReply("+919876543210"))
+        assertFalse(NotificationPolicy.canReply("VM-HDFCBK"))
         assertEquals(0xFF34D399.toInt(), NotificationPolicy.amountColor("CREDIT"))
         assertEquals(0xFFFF6B6B.toInt(), NotificationPolicy.amountColor("DEBIT"))
         assertNotEquals(NotificationPolicy.notificationId(1), NotificationPolicy.notificationId(2))

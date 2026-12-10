@@ -1,6 +1,8 @@
 package online.velozen.spendvault.messaging
 
 import online.velozen.spendvault.data.db.ConversationEntity
+import online.velozen.spendvault.ui.txn.TxnFormat
+import online.velozen.spendvault.ui.txn.TxnTone
 
 /**
  * Pure decisions behind message notifications (SPEC MSG-8): which channel, whether to post at
@@ -37,19 +39,23 @@ object NotificationPolicy {
     /** Stable notification id per thread (one notification per conversation). */
     fun notificationId(threadId: Long): Int = (threadId xor (threadId ushr 32)).toInt() + ID_OFFSET
 
-    /** "+ ₹1,250.00 Credited" / "− ₹420.00 Debited" (SPEC TXN-2: sign + label, never colour alone). */
-    fun amountLabel(direction: String?, formattedAmount: String): String? = when (direction) {
-        "CREDIT" -> "+ $formattedAmount Credited"
-        "DEBIT" -> "\u2212 $formattedAmount Debited"
-        else -> null
+    /**
+     * Short transaction text for a notification: "₹2,340 debited" / "₹85,000 credited"
+     * (plain wording per design review; refunds / reversals / failures say so). The amount
+     * is coloured by [amountColor]; the verb keeps it readable without colour (TXN-2).
+     */
+    fun amountLabel(direction: String?, amountMinor: Long, currency: String?, body: String? = null): String? =
+        TxnFormat.shortText(amountMinor, currency, direction, TxnFormat.outcomeOf(body))
+
+    /** ARGB colour for a transaction (credit / refund #34D399, debit #FF6B6B, failed grey); null if unknown. */
+    fun amountColor(direction: String?, body: String? = null): Int? {
+        val tone = TxnFormat.tone(direction, TxnFormat.outcomeOf(body))
+        if (tone == TxnTone.NEUTRAL) return null
+        return TxnFormat.colorArgb(tone).toInt()
     }
 
-    /** ARGB colour for a transaction direction (credit #34D399, debit #FF6B6B); null otherwise. */
-    fun amountColor(direction: String?): Int? = when (direction) {
-        "CREDIT" -> 0xFF34D399.toInt()
-        "DEBIT" -> 0xFFFF6B6B.toInt()
-        else -> null
-    }
+    /** Business senders (DLT headers, short codes) can't take a reply; only offer Reply to numbers. */
+    fun canReply(address: String): Boolean = address.any { it.isDigit() } && address.none { it.isLetter() }
 
     private const val ID_OFFSET = 0x5000
 }

@@ -8,9 +8,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.CallMade
-import androidx.compose.material.icons.automirrored.filled.CallReceived
 import androidx.compose.material.icons.filled.AccountBalance
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Done
 import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.ErrorOutline
@@ -104,7 +104,7 @@ fun AmountChip(amountMinor: Long, direction: String?, currency: String?, modifie
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Icon(
-            if (credit) Icons.AutoMirrored.Filled.CallReceived else Icons.AutoMirrored.Filled.CallMade,
+            if (credit) Icons.Filled.ArrowUpward else Icons.Filled.ArrowDownward,
             contentDescription = null,
             tint = fg,
             modifier = Modifier.size(12.dp),

@@ -2,12 +2,14 @@ package online.velozen.spendvault.ui.messages
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -18,6 +20,9 @@ import online.velozen.spendvault.data.db.MessageWithTxn
 import online.velozen.spendvault.messaging.ConversationStore
 import online.velozen.spendvault.messaging.SimInfo
 import online.velozen.spendvault.messaging.SmsGateway
+import online.velozen.spendvault.ui.txn.SmartBubble
+import online.velozen.spendvault.ui.txn.SmartBubbleMapper
+import online.velozen.spendvault.ui.txn.SmartTxnStore
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -85,6 +90,8 @@ class ConversationViewModel(
     private val threadId: Long,
     private val store: ConversationStore,
     private val sms: SmsGateway,
+    /** P0-d smart transactions; null renders every message as a plain bubble. */
+    private val txns: SmartTxnStore? = null,
 ) : ViewModel() {
 
     private val draft = MutableStateFlow("")
@@ -120,6 +127,21 @@ class ConversationViewModel(
             loaded = true,
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, ConversationUiState(threadId))
+
+    /** Transaction / bill / balance bubbles keyed by message id (SPEC TXN-4, TXN-6, TXN-7). */
+    val smartBubbles: StateFlow<Map<Long, SmartBubble>> = if (txns == null) {
+        MutableStateFlow(emptyMap())
+    } else {
+        combine(
+            store.observeThread(threadId),
+            txns.observeThreadTxns(threadId),
+            txns.observeCardBills(),
+        ) { messages, rows, bills ->
+            SmartBubbleMapper.mapThread(messages.map { it.message }, rows, bills)
+        }
+            .flowOn(Dispatchers.Default)
+            .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
+    }
 
     init {
         // Opening the thread marks it read; so does any message that arrives while it is open.

@@ -69,12 +69,23 @@ import online.velozen.spendvault.data.db.MessageStatus
 import online.velozen.spendvault.messaging.InboxCategories
 import online.velozen.spendvault.messaging.SimInfo
 import online.velozen.spendvault.ui.theme.LL2
+import online.velozen.spendvault.ui.txn.SmartBubble
+import online.velozen.spendvault.ui.txn.SmartBubbleView
 
 /** Personal conversation (SPEC §6 screen 5; MSG-5, MSG-6, MSG-8, MSG-9). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ConversationScreen(vm: ConversationViewModel, onBack: () -> Unit) {
+fun ConversationScreen(
+    vm: ConversationViewModel,
+    onBack: () -> Unit,
+    /** Tap on a transaction bubble (TXN-5) → Transaction Detail. */
+    onOpenTransaction: (Long) -> Unit = {},
+    /** Scroll to this message once loaded (link back from Transaction Detail, FIN-3). */
+    focusMessageId: Long? = null,
+) {
     val state by vm.state.collectAsStateWithLifecycle()
+    val smart by vm.smartBubbles.collectAsStateWithLifecycle()
+    var focusDone by remember(focusMessageId) { mutableStateOf(focusMessageId == null) }
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     var menuOpen by remember { mutableStateOf(false) }
@@ -105,7 +116,14 @@ fun ConversationScreen(vm: ConversationViewModel, onBack: () -> Unit) {
     }
     // Newest message is the last item; keep it in view as messages arrive.
     LaunchedEffect(state.items.size) {
-        if (state.items.isNotEmpty()) listState.animateScrollToItem(state.items.lastIndex)
+        if (state.items.isEmpty()) return@LaunchedEffect
+        val focusIndex = if (!focusDone) state.items.indexOfFirst { it is ThreadItem.Bubble && it.message.id == focusMessageId } else -1
+        if (focusIndex >= 0) {
+            focusDone = true
+            listState.scrollToItem(focusIndex)
+        } else {
+            listState.animateScrollToItem(state.items.lastIndex)
+        }
     }
 
     val conv = state.conversation
@@ -145,6 +163,8 @@ fun ConversationScreen(vm: ConversationViewModel, onBack: () -> Unit) {
                         is ThreadItem.DayHeader -> DayChip(item)
                         is ThreadItem.Bubble -> MessageBubble(
                             bubble = item,
+                            smart = if (item.outgoing) null else smart[item.message.id],
+                            onOpenTransaction = onOpenTransaction,
                             onClick = { if (item.message.status == MessageStatus.FAILED) vm.retry(item.message) },
                             onLongClick = { sheetFor = item },
                         )
@@ -244,7 +264,13 @@ private fun DayChip(item: ThreadItem.DayHeader) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun MessageBubble(bubble: ThreadItem.Bubble, onClick: () -> Unit, onLongClick: () -> Unit) {
+private fun MessageBubble(
+    bubble: ThreadItem.Bubble,
+    smart: SmartBubble?,
+    onOpenTransaction: (Long) -> Unit,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+) {
     val msg = bubble.message
     val out = bubble.outgoing
     val failed = msg.status == MessageStatus.FAILED
@@ -252,9 +278,11 @@ private fun MessageBubble(bubble: ThreadItem.Bubble, onClick: () -> Unit, onLong
     Row(Modifier.fillMaxWidth(), horizontalArrangement = if (out) Arrangement.End else Arrangement.Start) {
         Column(
             horizontalAlignment = if (out) Alignment.End else Alignment.Start,
-            modifier = Modifier.widthIn(max = 300.dp),
+            modifier = Modifier.widthIn(max = if (smart != null) 320.dp else 300.dp),
         ) {
-            Column(
+            if (smart != null) {
+                SmartBubbleView(smart, msg.body, onOpenTransaction = onOpenTransaction, onLongClick = onLongClick)
+            } else Column(
                 Modifier
                     .clip(shape)
                     .background(if (out) LL2.Primary.copy(alpha = 0.18f) else LL2.Surface2)
