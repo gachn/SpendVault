@@ -1,0 +1,97 @@
+name: Pattern registry
+
+# Promotes crowd-submitted, masked SMS templates to per-sender pattern packs and publishes them
+# on Firebase Hosting (https://spendlens-95211.web.app/packs/<COUNTRY>/...). No LLM, no server
+# code: fixed checks in firebase/registry/lib.mjs, then the app's own PackVerifier (Kotlin) on
+# every drafted pack, then a static deploy. Also deploys the Firestore rules and indexes.
+#
+# One-time setup: repo secret FIREBASE_SERVICE_ACCOUNT = JSON key of a service account with
+# roles "Cloud Datastore User", "Firebase Hosting Admin" and "Firebase Rules Admin"
+# (plus "Cloud Datastore Index Admin" for firestore.indexes.json). GOOGLE_SERVICES_JSON is reused
+# from the Play workflow to build the unit tests.
+on:
+  schedule:
+    - cron: "30 21 * * *"   # 03:00 IST daily
+  workflow_dispatch:
+    inputs:
+      min_installs:
+        description: "Distinct installs a template needs before it is published"
+        default: "3"
+  push:
+    branches: [main]
+    paths:
+      - 'firebase/**'
+      - '.github/workflows/pattern-registry.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pattern-registry
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/sa.json
+      MIN_INSTALLS: ${{ inputs.min_installs || '3' }}
+    defaults:
+      run:
+        working-directory: firebase/registry
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: firebase/registry/package-lock.json
+
+      - name: Install and test the registry job
+        run: |
+          npm ci --no-audit --no-fund
+          npm test
+
+      - name: Write service account
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$GOOGLE_APPLICATION_CREDENTIALS"
+
+      - name: Collect votes and draft packs
+        run: node registry.mjs collect
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Cache Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle*', 'gradle/libs.versions.toml') }}
+
+      - name: Verify drafts with the app's PackVerifier
+        working-directory: .
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+          PACK_DRAFTS_DIR: ${{ github.workspace }}/firebase/registry/out/drafts
+        run: |
+          echo "$GOOGLE_SERVICES_JSON" > app/google-services.json
+          ./gradlew :app:testDebugUnitTest --tests '*DraftPackVerifierTest*' --tests '*TemplateSubmissionParityTest*' --no-daemon
+          test -f "$PACK_DRAFTS_DIR/rejected.json"
+          echo "Rejected by the app verifier: $(cat "$PACK_DRAFTS_DIR/rejected.json")"
+
+      - name: Build published packs
+        run: node registry.mjs publish
+
+      - name: Deploy hosting, Firestore rules and indexes
+        working-directory: firebase
+        run: npx --yes firebase-tools@13 deploy --only hosting,firestore:rules,firestore:indexes --project spendlens-95211 --non-interactive
+
+      - name: Remove credentials
+        if: always()
+        run: rm -f "$GOOGLE_APPLICATION_CREDENTIALS" ../../app/google-services.json
