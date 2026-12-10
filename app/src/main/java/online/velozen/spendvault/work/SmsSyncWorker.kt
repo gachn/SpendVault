@@ -34,6 +34,9 @@ class SmsSyncWorker(
                     container.smsImporter.importAll(since = since) { done, total ->
                         setProgress(workDataOf(KEY_DONE to done, KEY_TOTAL to total))
                     }
+                    // Finish rows an earlier run left in PENDING (killed mid-parse); the import
+                    // above can't, since it skips already-stored messages.
+                    container.smsProcessor.resumeStranded()
                     // Link the 2.0 message store to freshly imported raw_sms / transactions.
                     runCatching { container.messageRepository.linkFinance() }
                     // Backfill balances on rows parsed before balance enrichment existed, and

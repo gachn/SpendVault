@@ -17,6 +17,8 @@ import online.velozen.spendvault.data.db.SmsPatternEntity
 import online.velozen.spendvault.data.db.TransactionEntity
 import online.velozen.spendvault.data.fx.FxRepository
 import kotlinx.coroutines.withContext
+import kotlin.coroutines.cancellation.CancellationException
+import online.velozen.spendvault.util.AppLog
 import kotlinx.coroutines.Dispatchers
 import online.velozen.spendvault.parser.BalanceUpdateParser
 import online.velozen.spendvault.parser.CardBillParser
@@ -175,7 +177,45 @@ class SmsProcessor(
             ),
         )
         if (rawId == -1L) return null // identical SMS already ingested
+        return classifyAndParse(rawId, msg)
+    }
 
+    /**
+     * Finishes raw rows a previous run left in PENDING: the process was killed (app update,
+     * force-stop, worker stopped) or [classifyAndParse] threw before this fix. A re-import can't
+     * recover them — [process] dedups on the content hash — so without this they sit in PENDING
+     * forever and the sync banner never reaches 100%. Returns how many rows were resumed.
+     */
+    suspend fun resumeStranded(): Int = withContext(Dispatchers.IO) {
+        val stranded = rawDao.listByStatus(RawStatus.PENDING)
+        for (raw in stranded) {
+            try {
+                classifyAndParse(raw.id, SmsMessage(sender = raw.sender, body = raw.body, receivedAt = raw.receivedAt))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // classifyAndParse already moved it to UNPARSED; keep going with the rest.
+            }
+        }
+        if (stranded.isNotEmpty()) AppLog.i("SmsProcessor: resumed ${stranded.size} stranded PENDING rows")
+        stranded.size
+    }
+
+    /**
+     * Everything after the raw row exists. Any failure moves the row to UNPARSED (a final status,
+     * visible in the review queue) before rethrowing, so it can never be left in PENDING.
+     */
+    private suspend fun classifyAndParse(rawId: Long, msg: SmsMessage): TransactionEntity? = try {
+        classifyAndParseUnchecked(rawId, msg)
+    } catch (e: CancellationException) {
+        throw e // stopped mid-way: stays PENDING, resumeStranded finishes it next sync
+    } catch (e: Exception) {
+        AppLog.e("SmsProcessor: parsing raw SMS $rawId failed", throwable = e)
+        runCatching { rawDao.updateStatus(rawId, RawStatus.UNPARSED, null) }
+        throw e
+    }
+
+    private suspend fun classifyAndParseUnchecked(rawId: Long, msg: SmsMessage): TransactionEntity? {
         // Credit-card statement? Capture/refresh the latest bill as a side-effect — this does
         // not consume the SMS, so a payment-confirmation that also quotes a balance still parses
         // as a transaction below.
