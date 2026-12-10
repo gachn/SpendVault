@@ -67,6 +67,14 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
+import online.velozen.spendvault.ui.messages.MessagingLaunch
+import online.velozen.spendvault.ui.messages.MessagingRoutes
+import online.velozen.spendvault.ui.messages.messagingGraph
+import online.velozen.spendvault.ui.messages.openMessagingLaunch
+import androidx.compose.material.icons.automirrored.filled.Chat
+import androidx.compose.material.icons.filled.Password
+import androidx.compose.material.icons.filled.AccountBalance
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AlertDialog
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.rememberCoroutineScope
@@ -134,14 +142,16 @@ import online.velozen.spendvault.ui.viewmodel.TransactionDetailViewModel
 import online.velozen.spendvault.ui.viewmodel.TransactionsViewModel
 import online.velozen.spendvault.work.SmsSyncWorker
 
-// Bottom nav destinations (5 primary sections matching the design mock:
-// Home · History · Accounts · Insights · Budgets)
-enum class Dest(val route: String, val label: String, val icon: ImageVector) {
-    Home("dashboard",     "Home",     Icons.Filled.Home),
-    History("transactions","History", Icons.AutoMirrored.Filled.ReceiptLong),
-    Accounts("accounts",  "Accounts", Icons.Filled.AccountBalanceWallet),
+// Top-level destinations (SPEC §4.1). The bottom bar shows Messages · OTPs · Finance · Insights;
+// History, Accounts and Budgets are Finance sub-sections that keep the bar and highlight Finance.
+enum class Dest(val route: String, val label: String, val icon: ImageVector, val tabOf: Dest? = null) {
+    Messages(MessagingRoutes.INBOX, "Messages", Icons.AutoMirrored.Filled.Chat),
+    Otps(MessagingRoutes.OTPS,     "OTPs",     Icons.Filled.Password),
+    Home("dashboard",     "Finance",  Icons.Filled.AccountBalanceWallet),
     Insights("analytics", "Insights", Icons.Filled.Analytics),
-    Budgets("budgets",    "Budgets",  Icons.Filled.Category),
+    History("transactions","History", Icons.AutoMirrored.Filled.ReceiptLong, tabOf = Home),
+    Accounts("accounts",  "Accounts", Icons.Filled.AccountBalance, tabOf = Home),
+    Budgets("budgets",    "Budgets",  Icons.Filled.Category, tabOf = Home),
 }
 
 private const val ROUTE_SETTINGS     = "settings"
@@ -164,6 +174,8 @@ fun SpendVaultRoot(
     container: AppContainer,
     initialTxnId: Long? = null,
     onTxnIdConsumed: () -> Unit = {},
+    messagingLaunch: MessagingLaunch? = null,
+    onMessagingLaunchConsumed: () -> Unit = {},
 ) {
     val factory = remember { SpendVaultViewModelFactory(container) }
     var selected by remember { mutableStateOf<TransactionEntity?>(null) }
@@ -444,6 +456,8 @@ fun SpendVaultRoot(
                     onToggleSmsQueueSection = {
                         container.settingsStore.setSmsQueueSectionEnabled(!showSmsQueueSection)
                     },
+                    messagingLaunch = messagingLaunch,
+                    onMessagingLaunchConsumed = onMessagingLaunchConsumed,
                 )
             }
 
@@ -617,8 +631,17 @@ private fun MainScaffold(
     showAiBanner: Boolean = false,
     showSmsQueueSection: Boolean = true,
     onToggleSmsQueueSection: () -> Unit = {},
+    messagingLaunch: MessagingLaunch? = null,
+    onMessagingLaunchConsumed: () -> Unit = {},
 ) {
     val nav = rememberNavController()
+
+    // Notification tap / sms: intent → thread or compose screen.
+    LaunchedEffect(messagingLaunch) {
+        val launch = messagingLaunch ?: return@LaunchedEffect
+        nav.openMessagingLaunch(launch)
+        onMessagingLaunchConsumed()
+    }
     val backStack by nav.currentBackStackEntryAsState()
     val currentRoute = backStack?.destination?.route
 
@@ -644,10 +667,12 @@ private fun MainScaffold(
 
     // Hide bottom nav on secondary screens
     val showBottomNav = Dest.entries.any { it.route == currentRoute }
+    // Messaging screens draw their own LL2 top bars.
+    val messagingRoute = MessagingRoutes.isMessaging(currentRoute)
 
     Scaffold(
         topBar = {
-            Column {
+            if (!messagingRoute) Column {
                 LuminousTopBar(
                     pending = pending,
                     onNotificationsClick = {
@@ -741,10 +766,18 @@ private fun MainScaffold(
     ) { padding ->
         NavHost(
             navController = nav,
-            startDestination = Dest.Home.route,
-            modifier = Modifier.padding(padding),
+            startDestination = Dest.Messages.route,
+            modifier = if (messagingRoute) Modifier.padding(bottom = padding.calculateBottomPadding()) else Modifier.padding(padding),
         ) {
+            messagingGraph(
+                nav = nav,
+                container = container,
+                onOpenSettings = { nav.navigate(ROUTE_SETTINGS) { launchSingleTop = true } },
+            )
             composable(Dest.Home.route) {
+                Column(Modifier.fillMaxSize()) {
+                FinanceShortcuts { dest -> nav.navigate(dest.route) { launchSingleTop = true } }
+                Box(Modifier.weight(1f)) {
                 DashboardScreen(
                     vm = viewModel<DashboardViewModel>(factory = factory),
                     budgetVm = viewModel<BudgetsViewModel>(factory = factory),
@@ -753,6 +786,8 @@ private fun MainScaffold(
                     onOpenSubscriptions = { nav.navigate(ROUTE_SUBSCRIPTIONS) { launchSingleTop = true } },
                     onViewAll = { navigateToTab(nav, Dest.History) },
                 )
+                }
+                }
             }
             composable(Dest.History.route) {
                 TransactionsScreen(
@@ -975,8 +1010,8 @@ private fun LuminousNavBar(currentRoute: String?, onNavigate: (Dest) -> Unit) {
         containerColor = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.95f),
         tonalElevation = 0.dp,
     ) {
-        Dest.entries.forEach { dest ->
-            val isSelected = currentRoute == dest.route
+        Dest.entries.filter { it.tabOf == null }.forEach { dest ->
+            val isSelected = Dest.entries.any { it.route == currentRoute && (it == dest || it.tabOf == dest) }
             NavigationBarItem(
                 selected = isSelected,
                 onClick = { onNavigate(dest) },
@@ -1029,3 +1064,20 @@ private data class DetectedPatternSingle(
     val senderRegex: String?,
     val rawJson: String
 )
+
+/** Finance sub-sections that left the bottom bar when Messages became the home tab (SPEC §4.1). */
+@Composable
+private fun FinanceShortcuts(onOpen: (Dest) -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        listOf(Dest.History, Dest.Accounts, Dest.Budgets).forEach { dest ->
+            AssistChip(
+                onClick = { onOpen(dest) },
+                label = { Text(dest.label) },
+                leadingIcon = { Icon(dest.icon, contentDescription = null, modifier = Modifier.size(18.dp)) },
+            )
+        }
+    }
+}

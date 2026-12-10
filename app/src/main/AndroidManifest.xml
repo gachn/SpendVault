@@ -56,8 +56,8 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
             <!--
-              Compose entry point required for the default SMS role (SPEC MSG-2). The compose UI
-              that consumes these intents lands in P0-b; for now MainActivity just opens.
+              Compose entry point required for the default SMS role (SPEC MSG-2). MainActivity
+              opens the conversation / compose screen for the sms:/smsto: recipient.
             -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
@@ -110,6 +110,11 @@
         <!-- Sent / delivered results of SmsSender's PendingIntents. Internal only. -->
         <receiver
             android:name=".sms.send.SmsStatusReceiver"
+            android:exported="false" />
+
+        <!-- Inline Reply / Mark read actions of message notifications (SPEC MSG-8). Internal only. -->
+        <receiver
+            android:name=".messaging.NotificationActionReceiver"
             android:exported="false" />
 
         <!-- Fires when a new SMS arrives; enqueues a WorkManager job to parse it. -->

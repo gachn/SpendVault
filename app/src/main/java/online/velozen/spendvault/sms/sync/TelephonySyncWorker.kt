@@ -74,6 +74,9 @@ class TelephonySyncWorker(
             }
             // Link newly mirrored SMS to the finance pipeline's raw_sms / transactions.
             repo.linkFinance()
+            // Smart-inbox categories for imported / 1.x-backfilled rows (SPEC §5.2), best effort.
+            runCatching { container.categoryBackfill.run() }
+                .onFailure { AppLog.e("TelephonySyncWorker: category backfill failed", throwable = it) }
             if (full) container.messagingSyncStore.setInitialSyncDone(true)
             AppLog.i("TelephonySyncWorker: mode=${if (full) "full" else "incremental"} scanned=$done inserted=$inserted")
             inserted

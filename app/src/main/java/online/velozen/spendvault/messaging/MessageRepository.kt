@@ -4,6 +4,8 @@ import androidx.room.withTransaction
 import kotlinx.coroutines.flow.Flow
 import online.velozen.spendvault.data.db.AppDatabase
 import online.velozen.spendvault.data.db.ConversationEntity
+import online.velozen.spendvault.data.db.ConversationWithTxn
+import online.velozen.spendvault.data.db.MessageWithTxn
 import online.velozen.spendvault.data.db.ConversationDao
 import online.velozen.spendvault.data.db.MessageDao
 import online.velozen.spendvault.data.db.MessageDirection
@@ -144,6 +146,76 @@ class MessageRepository(
     }
 
     suspend fun count(): Int = messageDao.count()
+
+    // ---- P0-b messaging UI ----
+
+    fun observeConversations(): Flow<List<ConversationWithTxn>> = conversationDao.observeAllWithTxn()
+
+    fun observeConversation(threadId: Long): Flow<ConversationEntity?> = conversationDao.observe(threadId)
+
+    fun observeThreadWithTxn(threadId: Long): Flow<List<MessageWithTxn>> = messageDao.observeThreadWithTxn(threadId)
+
+    suspend fun getConversation(threadId: Long): ConversationEntity? = conversationDao.get(threadId)
+
+    suspend fun getWithTxn(messageId: Long): MessageWithTxn? = messageDao.getWithTxn(messageId)
+
+    suspend fun unreadIncoming(threadId: Long, limit: Int = 6): List<MessageEntity> =
+        messageDao.unreadIncoming(threadId, limit)
+
+    /** Writes a message's category and re-derives its thread's category. */
+    suspend fun applyCategory(message: MessageEntity, category: String) = db.withTransaction {
+        messageDao.updateCategory(message.id, category)
+        conversationDao.refreshCategory(message.threadId)
+    }
+
+    /** Re-files every incoming message of a thread (user moved the sender, INB-4 / "Not spam"). */
+    suspend fun setThreadCategory(threadId: Long, category: String) = db.withTransaction {
+        messageDao.updateThreadCategory(threadId, category)
+        conversationDao.refreshCategory(threadId)
+    }
+
+    suspend fun unclassified(afterId: Long, limit: Int): List<MessageEntity> = messageDao.unclassified(afterId, limit)
+
+    suspend fun updateCategories(updates: Map<Long, String>) = db.withTransaction {
+        updates.forEach { (id, category) -> messageDao.updateCategory(id, category) }
+    }
+
+    suspend fun refreshAllCategories() = conversationDao.refreshAllCategories()
+
+    suspend fun conversationsWithoutName(): List<ConversationEntity> = conversationDao.withoutDisplayName()
+
+    suspend fun setDisplayName(threadId: Long, name: String?) = conversationDao.setDisplayName(threadId, name)
+
+    suspend fun setPinned(threadId: Long, pinned: Boolean) = conversationDao.setPinned(threadId, pinned)
+
+    suspend fun setMuted(threadId: Long, muted: Boolean) = conversationDao.setMuted(threadId, muted)
+
+    suspend fun setArchived(threadId: Long, archived: Boolean) = conversationDao.setArchived(threadId, archived)
+
+    suspend fun setBlocked(threadId: Long, blocked: Boolean) = conversationDao.setBlocked(threadId, blocked)
+
+    suspend fun markThreadUnread(threadId: Long) = db.withTransaction {
+        messageDao.markLatestUnread(threadId)
+        conversationDao.refreshSummary(threadId)
+    }
+
+    suspend fun setStarred(messageId: Long, starred: Boolean) = messageDao.setStarred(messageId, starred)
+
+    /** Provider ids of a thread, read before [deleteThread] so the provider rows can go too. */
+    suspend fun providerIdsOfThread(threadId: Long): List<Long> = messageDao.providerIdsOfThread(threadId)
+
+    suspend fun deleteThread(threadId: Long) = db.withTransaction {
+        messageDao.deleteThread(threadId)
+        conversationDao.delete(threadId)
+    }
+
+    /** Deletes one message; drops the conversation when it was the last one. */
+    suspend fun deleteMessage(message: MessageEntity) = db.withTransaction {
+        messageDao.deleteById(message.id)
+        conversationDao.refreshSummary(message.threadId)
+        conversationDao.refreshCategory(message.threadId)
+        conversationDao.deleteEmpty()
+    }
 }
 
 data class SyncSnapshot(

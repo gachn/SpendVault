@@ -69,6 +69,28 @@ class TelephonyProviderWriter(context: Context) : SmsProviderWriter {
         }
     }
 
+    /** Marks every message of a provider thread read + seen (default app only). Best effort. */
+    suspend fun markThreadRead(threadId: Long) = withContext(Dispatchers.IO) {
+        if (threadId <= 0) return@withContext
+        val values = ContentValues().apply {
+            put(Telephony.Sms.READ, 1)
+            put(Telephony.Sms.SEEN, 1)
+        }
+        runCatching {
+            resolver.update(
+                Telephony.Sms.CONTENT_URI, values,
+                "${Telephony.Sms.THREAD_ID} = ? AND ${Telephony.Sms.READ} = 0", arrayOf(threadId.toString()),
+            )
+        }
+    }
+
+    /** Deletes the given provider rows (default app only). Best effort. */
+    suspend fun deleteMessages(providerIds: List<Long>) = withContext(Dispatchers.IO) {
+        providerIds.forEach { id ->
+            runCatching { resolver.delete(ContentUris.withAppendedId(Telephony.Sms.CONTENT_URI, id), null, null) }
+        }
+    }
+
     override suspend fun threadIdFor(address: String): Long? = withContext(Dispatchers.IO) {
         if (address.isBlank()) return@withContext null
         runCatching { Telephony.Threads.getOrCreateThreadId(appContext, address) }.getOrNull()
