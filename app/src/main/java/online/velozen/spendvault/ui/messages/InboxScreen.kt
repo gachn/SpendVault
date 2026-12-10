@@ -56,8 +56,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -222,13 +220,12 @@ private fun UndoDeleteSnackbar(pending: Long?, snackbar: SnackbarHostState, vm: 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun BackBar(title: String, onBack: () -> Unit, actions: @Composable () -> Unit = {}) {
-    TopAppBar(
-        title = { Text(title, fontFamily = JakartaSans, fontWeight = FontWeight.Bold, color = LL2.Text) },
-        navigationIcon = {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = LL2.Text) }
-        },
+    // Messaging screens are edge-to-edge, so the shared header clears the status bar here.
+    online.velozen.spendvault.ui.components.SubScreenHeader(
+        title = title,
+        onBack = onBack,
+        modifier = Modifier.background(LL2.Bg).statusBarsPadding(),
         actions = { actions() },
-        colors = TopAppBarDefaults.topAppBarColors(containerColor = LL2.Bg),
     )
 }
 

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -144,112 +145,145 @@ fun ManualEntryScreen(
     val canSave = amountMinor != null &&
         (if (cardPayment) cardKey != null else categoryId != null)
 
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 16.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onClose) { Text("Cancel") }
-            Text(
-                if (editing == null) "Add transaction" else "Edit transaction",
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.weight(1f).padding(start = 4.dp),
-            )
-        }
-        Spacer(Modifier.height(12.dp))
-
-        OutlinedTextField(
-            value = amountText,
-            onValueChange = { amountText = it; amountTouched = true },
-            label = { Text("Amount") },
-            singleLine = true,
-            isError = amountError,
-            supportingText = if (amountError) {
-                { Text("Enter a positive amount") }
-            } else null,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-            modifier = Modifier.fillMaxWidth(),
+    Column(Modifier.fillMaxSize()) {
+        online.velozen.spendvault.ui.components.SubScreenHeader(
+            title = if (editing == null) "Add transaction" else "Edit transaction",
+            onBack = onClose,
         )
-        Spacer(Modifier.height(12.dp))
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 8.dp),
+        ) {
 
-        // Credit-card-payment mode (add only).
-        if (editing == null) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Credit card payment", style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        "Log a payment toward a card. Excluded from spending; reduces the card's outstanding.",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+            OutlinedTextField(
+                value = amountText,
+                onValueChange = { amountText = it; amountTouched = true },
+                label = { Text("Amount") },
+                singleLine = true,
+                isError = amountError,
+                supportingText = if (amountError) {
+                    { Text("Enter a positive amount") }
+                } else null,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(12.dp))
+
+            // Credit-card-payment mode (add only).
+            if (editing == null) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Credit card payment", style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            "Log a payment toward a card. Excluded from spending; reduces the card's outstanding.",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = cardPayment,
+                        onCheckedChange = {
+                            cardPayment = it
+                            if (it) { isDebit = true; currency = vm.baseCurrency; excluded = true }
+                        },
                     )
                 }
-                Switch(
-                    checked = cardPayment,
-                    onCheckedChange = {
-                        cardPayment = it
-                        if (it) { isDebit = true; currency = vm.baseCurrency; excluded = true }
-                    },
-                )
+                Spacer(Modifier.height(12.dp))
             }
-            Spacer(Modifier.height(12.dp))
-        }
 
-        if (cardPayment) {
-            // Card picker — the payment is tagged to this card.
-            Text("Card", style = MaterialTheme.typography.labelMedium)
-            if (cardKeys.isEmpty()) {
-                Text(
-                    "No credit cards detected yet.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            if (cardPayment) {
+                // Card picker — the payment is tagged to this card.
+                Text("Card", style = MaterialTheme.typography.labelMedium)
+                if (cardKeys.isEmpty()) {
+                    Text(
+                        "No credit cards detected yet.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        cardKeys.forEach { key ->
+                            FilterChip(
+                                selected = cardKey == key,
+                                onClick = { cardKey = key; account = key },
+                                label = { Text(key) },
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
             } else {
+                // Direction
+                Text("Type", style = MaterialTheme.typography.labelMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = isDebit, onClick = { isDebit = true }, label = { Text("Expense") })
+                    FilterChip(selected = !isDebit, onClick = { isDebit = false }, label = { Text("Income") })
+                }
+                Spacer(Modifier.height(12.dp))
+
+                // Currency
+                var currencyExpanded by remember { mutableStateOf(false) }
+                ExposedDropdownMenuBox(
+                    expanded = currencyExpanded,
+                    onExpandedChange = { currencyExpanded = it },
+                ) {
+                    OutlinedTextField(
+                        value = currency,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Currency") },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = currencyExpanded) },
+                        modifier = Modifier.menuAnchor().fillMaxWidth(),
+                    )
+                    ExposedDropdownMenu(expanded = currencyExpanded, onDismissRequest = { currencyExpanded = false }) {
+                        vm.currencies.forEach { code ->
+                            DropdownMenuItem(
+                                text = { Text(code) },
+                                onClick = { currency = code; currencyExpanded = false },
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+
+                // Category
+                Text("Category", style = MaterialTheme.typography.labelMedium)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    cardKeys.forEach { key ->
+                    categories.forEach { cat ->
                         FilterChip(
-                            selected = cardKey == key,
-                            onClick = { cardKey = key; account = key },
+                            selected = categoryId == cat.id,
+                            onClick = { categoryId = cat.id; categoryTouched = true },
+                            label = { Text("${cat.icon} ${cat.name}") },
+                        )
+                    }
+                    AssistChip(onClick = { showCreateCategory = true }, label = { Text("➕ New") })
+                }
+                if (categoryError) {
+                    Text(
+                        "Pick a category",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+
+                // Account
+                Text("Account", style = MaterialTheme.typography.labelMedium)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    accounts.forEach { key ->
+                        FilterChip(
+                            selected = account == key,
+                            onClick = { account = key },
                             label = { Text(key) },
                         )
                     }
                 }
+                Spacer(Modifier.height(12.dp))
             }
-            Spacer(Modifier.height(12.dp))
-        } else {
-            // Direction
-            Text("Type", style = MaterialTheme.typography.labelMedium)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected = isDebit, onClick = { isDebit = true }, label = { Text("Expense") })
-                FilterChip(selected = !isDebit, onClick = { isDebit = false }, label = { Text("Income") })
-            }
-            Spacer(Modifier.height(12.dp))
-
-            // Currency
-            var currencyExpanded by remember { mutableStateOf(false) }
-            ExposedDropdownMenuBox(
-                expanded = currencyExpanded,
-                onExpandedChange = { currencyExpanded = it },
-            ) {
-                OutlinedTextField(
-                    value = currency,
-                    onValueChange = {},
-                    readOnly = true,
-                    label = { Text("Currency") },
-                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = currencyExpanded) },
-                    modifier = Modifier.menuAnchor().fillMaxWidth(),
-                )
-                ExposedDropdownMenu(expanded = currencyExpanded, onDismissRequest = { currencyExpanded = false }) {
-                    vm.currencies.forEach { code ->
-                        DropdownMenuItem(
-                            text = { Text(code) },
-                            onClick = { currency = code; currencyExpanded = false },
-                        )
-                    }
-                }
-            }
-            Spacer(Modifier.height(12.dp))
+    Spacer(Modifier.height(12.dp))
 
             // Category
             Text("Category", style = MaterialTheme.typography.labelMedium)
@@ -257,7 +291,7 @@ fun ManualEntryScreen(
                 categories.forEach { cat ->
                     FilterChip(
                         selected = categoryId == cat.id,
-                        onClick = { categoryId = cat.id; categoryTouched = true },
+                        onClick = { categoryId = cat.id; categoryTouched = true; categorySuggestions = emptyList() },
                         label = { Text("${cat.icon} ${cat.name}") },
                     )
                 }
@@ -284,210 +318,175 @@ fun ManualEntryScreen(
                 }
             }
             Spacer(Modifier.height(12.dp))
-        }
-Spacer(Modifier.height(12.dp))
 
-        // Category
-        Text("Category", style = MaterialTheme.typography.labelMedium)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            categories.forEach { cat ->
-                FilterChip(
-                    selected = categoryId == cat.id,
-                    onClick = { categoryId = cat.id; categoryTouched = true; categorySuggestions = emptyList() },
-                    label = { Text("${cat.icon} ${cat.name}") },
-                )
+            // Date-time
+            Text("When", style = MaterialTheme.typography.labelMedium)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(Dates.dateTime(occurredAt), modifier = Modifier.weight(1f))
+                TextButton(onClick = { showDatePicker = true }) { Text("Date") }
+                TextButton(onClick = { showTimePicker = true }) { Text("Time") }
             }
-            AssistChip(onClick = { showCreateCategory = true }, label = { Text("➕ New") })
-        }
-        if (categoryError) {
-            Text(
-                "Pick a category",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.error,
+            Spacer(Modifier.height(12.dp))
+
+            MerchantSuggestField(
+                value = counterparty,
+                onValueChange = { counterparty = it },
+                suggestions = merchantNames,
+                onPick = { name ->
+                    // Known merchant chosen → auto-fill its remembered category + expense flag.
+                    scope.launch {
+                        vm.resolveMerchant(name)?.let { match ->
+                            match.categoryId?.let { categoryId = it; categoryTouched = true }
+                            excluded = match.excluded
+                        }
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
             )
-        }
-        Spacer(Modifier.height(12.dp))
 
-        // Account
-        Text("Account", style = MaterialTheme.typography.labelMedium)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            accounts.forEach { key ->
-                FilterChip(
-                    selected = account == key,
-                    onClick = { account = key },
-                    label = { Text(key) },
-                )
-            }
-        }
-        Spacer(Modifier.height(12.dp))
-
-        // Date-time
-        Text("When", style = MaterialTheme.typography.labelMedium)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(Dates.dateTime(occurredAt), modifier = Modifier.weight(1f))
-            TextButton(onClick = { showDatePicker = true }) { Text("Date") }
-            TextButton(onClick = { showTimePicker = true }) { Text("Time") }
-        }
-        Spacer(Modifier.height(12.dp))
-
-        MerchantSuggestField(
-            value = counterparty,
-            onValueChange = { counterparty = it },
-            suggestions = merchantNames,
-            onPick = { name ->
-                // Known merchant chosen → auto-fill its remembered category + expense flag.
-                scope.launch {
-                    vm.resolveMerchant(name)?.let { match ->
-                        match.categoryId?.let { categoryId = it; categoryTouched = true }
-                        excluded = match.excluded
+            duplicateWarning?.let { warning ->
+                Spacer(Modifier.height(8.dp))
+                Surface(
+                    shape = MaterialTheme.shapes.small,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                ) {
+                    Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                "Did you mean \"${warning.existingMerchant}\"?",
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Text(
+                                "Used ${warning.transactionCount} time${if (warning.transactionCount == 1) "" else "s"} before",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        TextButton(onClick = {
+                            counterparty = warning.existingMerchant
+                            duplicateWarning = null
+                            scope.launch {
+                                vm.resolveMerchant(warning.existingMerchant)?.let { match ->
+                                    match.categoryId?.let { categoryId = it; categoryTouched = true }
+                                    excluded = match.excluded
+                                }
+                            }
+                        }) { Text("Use it") }
                     }
                 }
-            },
-            modifier = Modifier.fillMaxWidth(),
-        )
+            }
 
-        duplicateWarning?.let { warning ->
-            Spacer(Modifier.height(8.dp))
-            Surface(
-                shape = MaterialTheme.shapes.small,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            ) {
-                Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            "Did you mean \"${warning.existingMerchant}\"?",
-                            style = MaterialTheme.typography.bodySmall,
-                            fontWeight = FontWeight.SemiBold,
+            if (categorySuggestions.isNotEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Suggested category", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Spacer(Modifier.height(4.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    categorySuggestions.forEach { suggestion ->
+                        AssistChip(
+                            onClick = {
+                                categoryId = suggestion.categoryId
+                                categoryTouched = true
+                                categorySuggestions = emptyList()
+                            },
+                            label = { Text("${suggestion.icon} ${suggestion.name}") },
                         )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            // Count-as-expense toggle (auto-set when a known merchant is picked). Hidden for card
+            // payments, which are always excluded.
+            if (!cardPayment) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Count as expense", style = MaterialTheme.typography.bodyLarge)
                         Text(
-                            "Used ${warning.transactionCount} time${if (warning.transactionCount == 1) "" else "s"} before",
-                            style = MaterialTheme.typography.labelSmall,
+                            "Turn off for transfers, salary or refunds you don't want in spending.",
+                            style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    TextButton(onClick = {
-                        counterparty = warning.existingMerchant
-                        duplicateWarning = null
-                        scope.launch {
-                            vm.resolveMerchant(warning.existingMerchant)?.let { match ->
-                                match.categoryId?.let { categoryId = it; categoryTouched = true }
-                                excluded = match.excluded
-                            }
-                        }
-                    }) { Text("Use it") }
+                    Switch(checked = !excluded, onCheckedChange = { excluded = !it })
                 }
+                Spacer(Modifier.height(12.dp))
             }
-        }
-
-        if (categorySuggestions.isNotEmpty()) {
-            Spacer(Modifier.height(8.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp))
-                Spacer(Modifier.width(4.dp))
-                Text("Suggested category", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Spacer(Modifier.height(4.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                categorySuggestions.forEach { suggestion ->
-                    AssistChip(
-                        onClick = {
-                            categoryId = suggestion.categoryId
-                            categoryTouched = true
-                            categorySuggestions = emptyList()
-                        },
-                        label = { Text("${suggestion.icon} ${suggestion.name}") },
-                    )
-                }
-            }
-        }
-
-        Spacer(Modifier.height(12.dp))
-
-        // Count-as-expense toggle (auto-set when a known merchant is picked). Hidden for card
-        // payments, which are always excluded.
-        if (!cardPayment) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Count as expense", style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        "Turn off for transfers, salary or refunds you don't want in spending.",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Switch(checked = !excluded, onCheckedChange = { excluded = !it })
-            }
-            Spacer(Modifier.height(12.dp))
-        }
-        OutlinedTextField(
-            value = note,
-            onValueChange = { note = it },
-            label = { Text("Note") },
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(Modifier.height(12.dp))
-        OutlinedTextField(
-            value = tags,
-            onValueChange = { tags = it },
-            label = { Text("Tags (comma separated)") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(Modifier.height(20.dp))
-
-        Button(
-            onClick = {
-                amountTouched = true
-                categoryTouched = true
-                val minor = amountMinor ?: return@Button
-                val payToCard = if (cardPayment) cardKey ?: return@Button else null
-                val cat = if (cardPayment) {
-                    online.velozen.spendvault.data.DefaultCategories.CARD_PAYMENT_ID
-                } else {
-                    categoryId ?: return@Button
-                }
-                vm.save(
-                    editing = editing,
-                    amountMinor = minor,
-                    currency = currency,
-                    direction = if (cardPayment || isDebit) "DEBIT" else "CREDIT",
-                    accountKey = (payToCard ?: account).ifBlank { ManualEntryViewModel.CASH_ACCOUNT },
-                    counterparty = counterparty.trim().ifBlank { if (cardPayment) "Card payment" else "Manual entry" },
-                    occurredAt = occurredAt,
-                    categoryId = cat,
-                    note = note.trim().ifBlank { null },
-                    tags = tags.split(",").map { it.trim().lowercase() }
-                        .filter { it.isNotEmpty() }.distinct().joinToString(",").ifBlank { null },
-                    excludedFromExpense = cardPayment || excluded,
-                    cardPaymentKey = payToCard,
-                    onDone = onClose,
-                )
-            },
-            enabled = canSave,
-            modifier = Modifier.fillMaxWidth(),
-        ) { Text(if (editing == null) "Save transaction" else "Save changes") }
-
-        // Delete is only offered when editing an existing manual entry (FR-C lifecycle).
-        editing?.let { existing ->
-            Spacer(Modifier.height(8.dp))
-            OutlinedButton(
-                onClick = { showDeleteConfirm = true },
+            OutlinedTextField(
+                value = note,
+                onValueChange = { note = it },
+                label = { Text("Note") },
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+            )
+            Spacer(Modifier.height(12.dp))
+            OutlinedTextField(
+                value = tags,
+                onValueChange = { tags = it },
+                label = { Text("Tags (comma separated)") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(20.dp))
 
-            if (showDeleteConfirm) {
-                androidx.compose.material3.AlertDialog(
-                    onDismissRequest = { showDeleteConfirm = false },
-                    confirmButton = {
-                        TextButton(onClick = {
-                            showDeleteConfirm = false
-                            vm.delete(existing.id, onClose)
-                        }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
-                    },
-                    dismissButton = { TextButton(onClick = { showDeleteConfirm = false }) { Text("Cancel") } },
-                    title = { Text("Delete transaction?") },
-                    text = { Text("This permanently removes the manual entry and updates your totals.") },
-                )
+            Button(
+                onClick = {
+                    amountTouched = true
+                    categoryTouched = true
+                    val minor = amountMinor ?: return@Button
+                    val payToCard = if (cardPayment) cardKey ?: return@Button else null
+                    val cat = if (cardPayment) {
+                        online.velozen.spendvault.data.DefaultCategories.CARD_PAYMENT_ID
+                    } else {
+                        categoryId ?: return@Button
+                    }
+                    vm.save(
+                        editing = editing,
+                        amountMinor = minor,
+                        currency = currency,
+                        direction = if (cardPayment || isDebit) "DEBIT" else "CREDIT",
+                        accountKey = (payToCard ?: account).ifBlank { ManualEntryViewModel.CASH_ACCOUNT },
+                        counterparty = counterparty.trim().ifBlank { if (cardPayment) "Card payment" else "Manual entry" },
+                        occurredAt = occurredAt,
+                        categoryId = cat,
+                        note = note.trim().ifBlank { null },
+                        tags = tags.split(",").map { it.trim().lowercase() }
+                            .filter { it.isNotEmpty() }.distinct().joinToString(",").ifBlank { null },
+                        excludedFromExpense = cardPayment || excluded,
+                        cardPaymentKey = payToCard,
+                        onDone = onClose,
+                    )
+                },
+                enabled = canSave,
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text(if (editing == null) "Save transaction" else "Save changes") }
+
+            // Delete is only offered when editing an existing manual entry (FR-C lifecycle).
+            editing?.let { existing ->
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = { showDeleteConfirm = true },
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+
+                if (showDeleteConfirm) {
+                    androidx.compose.material3.AlertDialog(
+                        onDismissRequest = { showDeleteConfirm = false },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                showDeleteConfirm = false
+                                vm.delete(existing.id, onClose)
+                            }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+                        },
+                        dismissButton = { TextButton(onClick = { showDeleteConfirm = false }) { Text("Cancel") } },
+                        title = { Text("Delete transaction?") },
+                        text = { Text("This permanently removes the manual entry and updates your totals.") },
+                    )
+                }
             }
         }
     }

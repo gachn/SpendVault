@@ -47,31 +47,11 @@ fun SendersScreen(vm: SenderClassificationsViewModel, onBack: () -> Unit) {
     val totalCount = state.items.size
 
     Column(Modifier.fillMaxSize()) {
-        Row(
-            Modifier.fillMaxWidth().padding(start = 4.dp, end = 16.dp, top = 4.dp, bottom = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(onClick = onBack) {
-                Icon(
-                    Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Back",
-                    tint = MaterialTheme.colorScheme.onSurface,
-                )
-            }
-            Column {
-                Text(
-                    "SMS Senders",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                    "$financialCount financial · $totalCount total",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
+        online.velozen.spendvault.ui.components.SubScreenHeader(
+            title = "SMS senders",
+            subtitle = "$financialCount financial · $totalCount total",
+            onBack = onBack,
+        )
 
         LazyColumn(
             Modifier.fillMaxSize().padding(horizontal = 16.dp),

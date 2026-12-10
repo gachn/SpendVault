@@ -99,6 +99,9 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NamedNavArgument
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
@@ -195,8 +198,6 @@ private const val ARG_TXN_ID         = "txnId"
  */
 private val SUB_SCREEN_TITLES = mapOf(
     "transactions" to "History",
-    "accounts" to "Accounts",
-    "$ROUTE_ACCOUNT/{$ARG_ACCOUNT_KEY}" to "Accounts",
     "budgets" to "Budgets",
     ROUTE_BILLS to "Bills",
     ROUTE_SUBSCRIPTIONS to "Subscriptions",
@@ -451,7 +452,7 @@ fun SpendVaultRoot(
                     selected = selected,
                     onSelectedChanged = { selected = it },
                     showAiBanner = showAiBanner,
-                    // Hiding the banner turns it off; Settings › Finance & insights turns it back on.
+                    // Hiding the banner turns it off; Settings › Advanced › AI turns it back on (debug builds).
                     onHideAiBanner = { container.settingsStore.setAiBannerEnabled(false) },
                     messagingLaunch = messagingLaunch,
                     onMessagingLaunchConsumed = onMessagingLaunchConsumed,
@@ -569,38 +570,9 @@ private fun MainScaffold(
 
     // Hide bottom nav on secondary screens
     val showBottomNav = Dest.entries.any { it.route == currentRoute }
-    // Messaging screens draw their own LL2 top bars.
-    val messagingRoute = MessagingRoutes.isMessaging(currentRoute)
+    val aiBanner = rememberUpdatedState(showAiBanner)
 
     Scaffold(
-        topBar = {
-            if (!messagingRoute) Column(Modifier.background(LL2.Bg).statusBarsPadding()) {
-                SUB_SCREEN_TITLES[currentRoute]?.let { title ->
-                    SubScreenHeader(title = title, onBack = { nav.popBackStack() })
-                }
-                // "AI is analysing…" strip, in the Insights lavender. Off switch lives in Settings.
-                if (showAiBanner) {
-                    Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
-                            .clip(LL2.RadiusChip).background(LL2.OtpBg)
-                            .padding(start = 14.dp, end = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = LL2.Otp)
-                        Text(
-                            "AI is categorising your transactions…",
-                            color = LL2.Otp,
-                            fontSize = 13.sp,
-                            modifier = Modifier.weight(1f),
-                        )
-                        IconButton(onClick = onHideAiBanner) {
-                            Icon(Icons.Filled.Close, contentDescription = "Hide AI banner", tint = LL2.TextMuted)
-                        }
-                    }
-                }
-            }
-        },
         bottomBar = {
             if (showBottomNav) {
                 LuminousNavBar(currentRoute = currentRoute) { dest ->
@@ -629,8 +601,44 @@ private fun MainScaffold(
         NavHost(
             navController = nav,
             startDestination = Dest.Messages.route,
-            modifier = if (messagingRoute) Modifier.padding(bottom = padding.calculateBottomPadding()) else Modifier.padding(padding),
+            // Bottom only: each destination clears the status bar itself (messaging screens in their
+            // own bars, finance ones in [page]), so a route change mid-transition can't drop it.
+            modifier = Modifier.padding(bottom = padding.calculateBottomPadding()),
         ) {
+            // Finance/settings destination: status-bar inset, optional sub-screen header and the
+            // AI banner live inside the page, so they always match the page being drawn.
+            fun page(
+                route: String,
+                arguments: List<NamedNavArgument> = emptyList(),
+                content: @Composable (NavBackStackEntry) -> Unit,
+            ) = composable(route = route, arguments = arguments) { entry ->
+                Column(Modifier.fillMaxSize().background(LL2.Bg).statusBarsPadding()) {
+                    SUB_SCREEN_TITLES[route]?.let { title ->
+                        SubScreenHeader(title = title, onBack = { nav.popBackStack() })
+                    }
+                    if (aiBanner.value) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
+                                .clip(LL2.RadiusChip).background(LL2.OtpBg)
+                                .padding(start = 14.dp, end = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = LL2.Otp)
+                            Text(
+                                "AI is categorising your transactions…",
+                                color = LL2.Otp,
+                                fontSize = 13.sp,
+                                modifier = Modifier.weight(1f),
+                            )
+                            IconButton(onClick = onHideAiBanner) {
+                                Icon(Icons.Filled.Close, contentDescription = "Hide AI banner", tint = LL2.TextMuted)
+                            }
+                        }
+                    }
+                    Box(Modifier.fillMaxWidth().weight(1f)) { content(entry) }
+                }
+            }
             messagingGraph(
                 nav = nav,
                 container = container,
@@ -638,7 +646,7 @@ private fun MainScaffold(
                 pendingOtpId = { pendingOtpId },
                 onPendingOtpConsumed = { pendingOtpId = null },
             )
-            composable(Dest.Home.route) {
+            page(Dest.Home.route) {
                 DashboardScreen(
                     vm = viewModel<DashboardViewModel>(factory = factory),
                     budgetVm = viewModel<BudgetsViewModel>(factory = factory),
@@ -658,7 +666,7 @@ private fun MainScaffold(
                     onOpenSettings = { nav.navigate(ROUTE_SETTINGS) { launchSingleTop = true } },
                 )
             }
-            composable(Dest.History.route) {
+            page(Dest.History.route) {
                 TransactionsScreen(
                     vm = viewModel<TransactionsViewModel>(factory = factory),
                     onTransactionClick = { onSelectedChanged(it) },
@@ -667,7 +675,7 @@ private fun MainScaffold(
                     onInitialCategoryConsumed = { pendingCategoryFilter = null },
                 )
             }
-            composable(Dest.Insights.route) {
+            page(Dest.Insights.route) {
                 AnalyticsScreen(
                     vm = viewModel<AnalyticsViewModel>(factory = factory),
                     onViewAllMerchants = { navigateToTab(nav, Dest.History) },
@@ -683,23 +691,24 @@ private fun MainScaffold(
                     onOpenSettings = { nav.navigate(ROUTE_SETTINGS) { launchSingleTop = true } },
                 )
             }
-            composable(Dest.Budgets.route) {
+            page(Dest.Budgets.route) {
                 BudgetsScreen(viewModel<BudgetsViewModel>(factory = factory))
             }
-            composable(ROUTE_BILLS) {
+            page(ROUTE_BILLS) {
                 BillsScreen(viewModel<BillsViewModel>(factory = factory))
             }
-            composable(ROUTE_SUBSCRIPTIONS) {
+            page(ROUTE_SUBSCRIPTIONS) {
                 SubscriptionsScreen(viewModel<SubscriptionsViewModel>(factory = factory))
             }
-            composable(Dest.Accounts.route) {
+            page(Dest.Accounts.route) {
                 AccountsScreen(
                     viewModel<AccountsViewModel>(factory = factory),
                     onTransactionClick = { onSelectedChanged(it) },
                     onOpenCreditCards = { nav.navigate(ROUTE_CREDIT_CARDS) { launchSingleTop = true } },
+                    onBack = { nav.popBackStack() },
                 )
             }
-            composable(
+            page(
                 route = "$ROUTE_ACCOUNT/{$ARG_ACCOUNT_KEY}",
                 arguments = listOf(navArgument(ARG_ACCOUNT_KEY) { type = NavType.StringType }),
             ) { entry ->
@@ -708,16 +717,17 @@ private fun MainScaffold(
                     onTransactionClick = { onSelectedChanged(it) },
                     onOpenCreditCards = { nav.navigate(ROUTE_CREDIT_CARDS) { launchSingleTop = true } },
                     initialOpenKey = entry.arguments?.getString(ARG_ACCOUNT_KEY),
+                    onBack = { nav.popBackStack() },
                 )
             }
-            composable(ROUTE_CREDIT_CARDS) {
+            page(ROUTE_CREDIT_CARDS) {
                 CreditCardsScreen(
                     viewModel<AccountsViewModel>(factory = factory),
                     onBack = { nav.popBackStack() },
                     onTransactionClick = { onSelectedChanged(it) },
                 )
             }
-            composable(
+            page(
                 route = "$ROUTE_CARD/{$ARG_ACCOUNT_KEY}",
                 arguments = listOf(navArgument(ARG_ACCOUNT_KEY) { type = NavType.StringType }),
             ) { entry ->
@@ -728,28 +738,28 @@ private fun MainScaffold(
                     initialOpenKey = entry.arguments?.getString(ARG_ACCOUNT_KEY),
                 )
             }
-            composable(ROUTE_CATEGORIES) {
+            page(ROUTE_CATEGORIES) {
                 CategoriesScreen(
                     viewModel<CategoriesViewModel>(factory = factory),
                     onOpenBudgets = { nav.navigate(Dest.Budgets.route) { launchSingleTop = true } },
                 )
             }
-            composable(ROUTE_SETTINGS) {
+            page(ROUTE_SETTINGS) {
                 SettingsHomeScreen(
                     vm = viewModel<SettingsViewModel>(factory = factory),
                     onBack = { nav.popBackStack() },
                     onOpenOtpSettings = { nav.navigate(MessagingRoutes.OTP_SETTINGS) { launchSingleTop = true } },
                     onOpenSpamFilter = { nav.navigate(MessagingRoutes.SPAM) { launchSingleTop = true } },
                     onOpenCategories = { nav.navigate(ROUTE_CATEGORIES) { launchSingleTop = true } },
-                    onOpenGoals = { nav.navigate(ROUTE_GOALS) { launchSingleTop = true } },
+                    onOpenMerchants = { nav.navigate(ROUTE_MERCHANTS) { launchSingleTop = true } },
                     onOpenSection = { sub -> nav.navigate("$ROUTE_SETTINGS_SUB/${sub.route}") { launchSingleTop = true } },
                     onOpenPrivacyData = { nav.navigate(ROUTE_PRIVACY_DATA) { launchSingleTop = true } },
                 )
             }
-            composable(ROUTE_PRIVACY_DATA) {
+            page(ROUTE_PRIVACY_DATA) {
                 PrivacyDataScreen(viewModel<SettingsViewModel>(factory = factory), onBack = { nav.popBackStack() })
             }
-            composable(
+            page(
                 route = "$ROUTE_SETTINGS_SUB/{$ARG_SETTINGS_SUB}",
                 arguments = listOf(navArgument(ARG_SETTINGS_SUB) { type = NavType.StringType }),
             ) { entry ->
@@ -766,47 +776,47 @@ private fun MainScaffold(
                     onOpenDebug = { nav.navigate(ROUTE_DEBUG) { launchSingleTop = true } },
                 )
             }
-            composable(ROUTE_DEBUG) {
+            page(ROUTE_DEBUG) {
                 DebugScreen(
                     vm = viewModel<SettingsViewModel>(factory = factory),
                     onBack = { nav.popBackStack() },
                 )
             }
-            composable(ROUTE_SENDERS) {
+            page(ROUTE_SENDERS) {
                 SendersScreen(
                     vm = viewModel<SenderClassificationsViewModel>(factory = factory),
                     onBack = { nav.popBackStack() },
                 )
             }
-            composable(ROUTE_PATTERNS) {
+            page(ROUTE_PATTERNS) {
                 PatternsScreen(
                     vm = viewModel<SettingsViewModel>(factory = factory),
                     onBack = { nav.popBackStack() },
                 )
             }
-            composable(ROUTE_GOALS) {
+            page(ROUTE_GOALS) {
                 GoalsScreen(
                     vm = viewModel<GoalsViewModel>(factory = factory),
                     onBack = { nav.popBackStack() },
                 )
             }
-            composable(ROUTE_MERCHANTS) {
+            page(ROUTE_MERCHANTS) {
                 MerchantsScreen(
                     vm = viewModel<MerchantsViewModel>(factory = factory),
                     onBack = { nav.popBackStack() },
                 )
             }
-            composable(ROUTE_REVIEW) {
+            page(ROUTE_REVIEW) {
                 ReviewScreen(viewModel<ReviewViewModel>(factory = factory), onTransactionClick = { onSelectedChanged(it) })
             }
-            composable(ROUTE_ENTRY) {
+            page(ROUTE_ENTRY) {
                 ManualEntryScreen(
                     vm = viewModel<ManualEntryViewModel>(factory = factory),
                     editId = null,
                     onClose = { nav.popBackStack() },
                 )
             }
-            composable(
+            page(
                 route = "$ROUTE_ENTRY/{$ARG_TXN_ID}",
                 arguments = listOf(navArgument(ARG_TXN_ID) { type = NavType.LongType }),
             ) { entry ->
@@ -816,7 +826,7 @@ private fun MainScaffold(
                     onClose = { nav.popBackStack() },
                 )
             }
-            composable(
+            page(
                 route = "$ROUTE_MERCHANT/{$ARG_MERCHANT}",
                 arguments = listOf(navArgument(ARG_MERCHANT) { type = NavType.StringType }),
             ) { entry ->

@@ -65,7 +65,7 @@ import online.velozen.spendvault.ui.viewmodel.SettingsViewModel
 import online.velozen.spendvault.config.RemoteConfigManager
 
 /** Grace-period choices (seconds → label) for the app-lock re-lock delay. */
-private val GRACE_OPTIONS = listOf(
+internal val GRACE_OPTIONS = listOf(
     0 to "Instant",
     30 to "30s",
     60 to "1 min",
@@ -142,406 +142,162 @@ fun SettingsScreen(
     }
 
 
-    LazyColumn(
-        Modifier.fillMaxSize().padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        item {
-            Row(
-                Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IconButton(onClick = onBack) {
-                    Icon(
-                        Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Back",
-                        tint = MaterialTheme.colorScheme.onSurface,
-                    )
-                }
-                Spacer(Modifier.width(4.dp))
-                Text(
-                    title,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-            }
-        }
+    Column(Modifier.fillMaxSize()) {
+        online.velozen.spendvault.ui.components.SubScreenHeader(title = title, onBack = onBack)
+        LazyColumn(
+            Modifier.fillMaxWidth().weight(1f).padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
 
-        if (SettingsSection.PLAN in sections) {
-            item { SectionHeader("Plan") }
-            item {
-                ElevatedSurfaceCard {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        SegmentedChoice(
-                            options = Plan.entries,
-                            selected = plan,
-                            label = { it.label },
-                            onSelect = { vm.setPlan(it) },
-                        )
-                        Text(
-                            if (plan == Plan.FREE) {
-                                "Free parses SMS entirely on-device with pattern matching — no message " +
-                                    "ever leaves your phone. Switch to Premium to let an AI model recognise " +
-                                    "message patterns it doesn't already know, using a stronger model."
-                            } else {
-                                "Premium tries an AI model first for SMS pattern recognition, categorisation " +
-                                    "and sender/promo checks, falling back to the same on-device heuristics " +
-                                    "Free uses if AI is unavailable. No payment is required yet — this is a " +
-                                    "preview switch."
-                            },
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+            if (SettingsSection.PLAN in sections) {
+                item { SectionHeader("Plan") }
+                item {
+                    ElevatedSurfaceCard {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            SegmentedChoice(
+                                options = Plan.entries,
+                                selected = plan,
+                                label = { it.label },
+                                onSelect = { vm.setPlan(it) },
+                            )
+                            Text(
+                                if (plan == Plan.FREE) {
+                                    "Free parses SMS entirely on-device with pattern matching — no message " +
+                                        "ever leaves your phone. Switch to Premium to let an AI model recognise " +
+                                        "message patterns it doesn't already know, using a stronger model."
+                                } else {
+                                    "Premium tries an AI model first for SMS pattern recognition, categorisation " +
+                                        "and sender/promo checks, falling back to the same on-device heuristics " +
+                                        "Free uses if AI is unavailable. No payment is required yet — this is a " +
+                                        "preview switch."
+                                },
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                 }
             }
-        }
 
-        if (SettingsSection.APPEARANCE in sections) {
-            item { SectionHeader("Appearance") }
-            item {
-                ElevatedSurfaceCard {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("Theme", style = MaterialTheme.typography.titleSmall)
-                        SegmentedChoice(
-                            options = ThemeMode.entries,
-                            selected = appearance.themeMode,
-                            label = { it.label },
-                            onSelect = { vm.setThemeMode(it) },
-                        )
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            if (SettingsSection.APPEARANCE in sections) {
+                item { SectionHeader("Appearance") }
+                item {
+                    ElevatedSurfaceCard {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text("Theme", style = MaterialTheme.typography.titleSmall)
+                            SegmentedChoice(
+                                options = ThemeMode.entries,
+                                selected = appearance.themeMode,
+                                label = { it.label },
+                                onSelect = { vm.setThemeMode(it) },
+                            )
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                                Row(
+                                    Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                                        Text("Dynamic colour", style = MaterialTheme.typography.bodyLarge)
+                                        Text(
+                                            "Match your wallpaper (Material You) instead of the SpendVault palette.",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                    Switch(
+                                        checked = appearance.dynamicColor,
+                                        onCheckedChange = { vm.setDynamicColor(it) },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (SettingsSection.SECURITY in sections) {
+                item { SectionHeader("Security") }
+                item {
+                    ElevatedSurfaceCard {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Row(
                                 Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                                    Text("Dynamic colour", style = MaterialTheme.typography.bodyLarge)
+                                    Text("App lock", style = MaterialTheme.typography.bodyLarge)
                                     Text(
-                                        "Match your wallpaper (Material You) instead of the SpendVault palette.",
+                                        "Require fingerprint, face or device PIN to open SpendLens.",
                                         style = MaterialTheme.typography.labelMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
                                 Switch(
-                                    checked = appearance.dynamicColor,
-                                    onCheckedChange = { vm.setDynamicColor(it) },
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        if (SettingsSection.SECURITY in sections) {
-            item { SectionHeader("Security") }
-            item {
-                ElevatedSurfaceCard {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                                Text("App lock", style = MaterialTheme.typography.bodyLarge)
-                                Text(
-                                    "Require fingerprint, face or device PIN to open SpendLens.",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            Switch(
-                                checked = security.appLockEnabled,
-                                onCheckedChange = { enable ->
-                                    if (!enable) {
-                                        vm.setAppLockEnabled(false)
-                                        return@Switch
-                                    }
-                                    val authenticators =
-                                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
-                                            BIOMETRIC_STRONG or DEVICE_CREDENTIAL
-                                        else BIOMETRIC_WEAK
-                                    val bmResult = BiometricManager.from(context)
-                                        .canAuthenticate(authenticators)
-                                    if (bmResult == BiometricManager.BIOMETRIC_SUCCESS) {
-                                        vm.setAppLockEnabled(true)
-                                    } else {
-                                        // No biometric / PIN enrolled — send user to system enrollment.
-                                        val enrollIntent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                                            Intent(Settings.ACTION_BIOMETRIC_ENROLL).apply {
-                                                putExtra(
-                                                    Settings.EXTRA_BIOMETRIC_AUTHENTICATORS_ALLOWED,
-                                                    authenticators,
-                                                )
-                                            }
-                                        } else {
-                                            @Suppress("DEPRECATION")
-                                            Intent(Settings.ACTION_SECURITY_SETTINGS)
+                                    checked = security.appLockEnabled,
+                                    onCheckedChange = { enable ->
+                                        if (!enable) {
+                                            vm.setAppLockEnabled(false)
+                                            return@Switch
                                         }
-                                        context.startActivity(enrollIntent)
-                                    }
-                                },
-                            )
-                        }
-                        if (security.appLockEnabled) {
-                            Text("Re-lock after", style = MaterialTheme.typography.titleSmall)
-                            SegmentedChoice(
-                                options = GRACE_OPTIONS,
-                                selected = GRACE_OPTIONS.firstOrNull { it.first == security.gracePeriodSec } ?: GRACE_OPTIONS[1],
-                                label = { it.second },
-                                onSelect = { vm.setGracePeriod(it.first) },
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        if (SettingsSection.MERCHANTS in sections) {
-            item { SectionHeader("Merchants") }
-            item {
-                ElevatedSurfaceCard {
-                    Row(
-                        Modifier.fillMaxWidth().clickable { onOpenMerchants() },
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                            Text("Manage merchants", style = MaterialTheme.typography.bodyLarge)
-                            Text(
-                                "Edit names, categories, expense setting and matched tokens.",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowForward,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-        }
-
-        if (SettingsSection.SAVINGS in sections) {
-            item { SectionHeader("Savings") }
-            item {
-                ElevatedSurfaceCard {
-                    Row(
-                        Modifier.fillMaxWidth().clickable { onOpenGoals() },
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                            Text("Savings goals", style = MaterialTheme.typography.bodyLarge)
-                            Text(
-                                "Track progress toward a target like a vacation or emergency fund.",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowForward,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-        }
-
-        if (SettingsSection.BACKUP in sections) {
-            item { SectionHeader("Backup & restore") }
-            item {
-                val working = backupState is SettingsViewModel.BackupState.Working
-                val tsFmt = remember { java.text.SimpleDateFormat("d MMM yyyy", java.util.Locale.getDefault()) }
-                ElevatedSurfaceCard {
-                    Column {
-                        Text(
-                            "Encrypted, offline backup. Choose a password — it's the only way to restore, " +
-                                "and SpendLens can't recover it. Nothing is uploaded.",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Spacer(Modifier.height(10.dp))
-                        Button(
-                            onClick = {
-                                val name = "spendlens-backup-${java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(java.util.Date())}.slb"
-                                exportPicker.launch(name)
-                            },
-                            enabled = !working,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) { Text("Create encrypted backup") }
-                        Spacer(Modifier.height(8.dp))
-                        OutlinedButton(
-                            onClick = { importPicker.launch(arrayOf("*/*")) },
-                            enabled = !working,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) { Text("Restore from backup") }
-                        if (working) {
-                            Spacer(Modifier.height(8.dp))
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                CircularProgressIndicator(modifier = Modifier.height(16.dp), strokeWidth = 2.dp)
-                                Spacer(Modifier.width(8.dp))
-                                Text("Working…", style = MaterialTheme.typography.labelMedium)
+                                        val authenticators =
+                                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
+                                                BIOMETRIC_STRONG or DEVICE_CREDENTIAL
+                                            else BIOMETRIC_WEAK
+                                        val bmResult = BiometricManager.from(context)
+                                            .canAuthenticate(authenticators)
+                                        if (bmResult == BiometricManager.BIOMETRIC_SUCCESS) {
+                                            vm.setAppLockEnabled(true)
+                                        } else {
+                                            // No biometric / PIN enrolled — send user to system enrollment.
+                                            val enrollIntent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                                                Intent(Settings.ACTION_BIOMETRIC_ENROLL).apply {
+                                                    putExtra(
+                                                        Settings.EXTRA_BIOMETRIC_AUTHENTICATORS_ALLOWED,
+                                                        authenticators,
+                                                    )
+                                                }
+                                            } else {
+                                                @Suppress("DEPRECATION")
+                                                Intent(Settings.ACTION_SECURITY_SETTINGS)
+                                            }
+                                            context.startActivity(enrollIntent)
+                                        }
+                                    },
+                                )
+                            }
+                            if (security.appLockEnabled) {
+                                Text("Re-lock after", style = MaterialTheme.typography.titleSmall)
+                                SegmentedChoice(
+                                    options = GRACE_OPTIONS,
+                                    selected = GRACE_OPTIONS.firstOrNull { it.first == security.gracePeriodSec } ?: GRACE_OPTIONS[1],
+                                    label = { it.second },
+                                    onSelect = { vm.setGracePeriod(it.first) },
+                                )
                             }
                         }
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            lastBackupAt?.let { "Last backup: ${tsFmt.format(java.util.Date(it))}" } ?: "No backup yet",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
                     }
                 }
             }
-        }
 
-        if (SettingsSection.DATA in sections) {
-            item { SectionHeader("Data") }
-            item {
-                ElevatedSurfaceCard {
-                    Column {
-                        Button(onClick = { vm.reimport(context) }, modifier = Modifier.fillMaxWidth()) {
-                            Text("Re-scan SMS inbox")
-                        }
-                        Spacer(Modifier.height(8.dp))
-                        OutlinedButton(
-                            onClick = { vm.clearTransactions() },
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text("Clear parsed transactions")
-                        }
-                    }
-                }
-            }
-        }
-
-        if (SettingsSection.SMS_FILTER in sections) {
-            item { SectionHeader("SMS Filtering") }
-            item {
-                ElevatedSurfaceCard {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (SettingsSection.MERCHANTS in sections) {
+                item { SectionHeader("Merchants") }
+                item {
+                    ElevatedSurfaceCard {
                         Row(
-                            Modifier.fillMaxWidth(),
+                            Modifier.fillMaxWidth().clickable { onOpenMerchants() },
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                                Text("Manage merchants", style = MaterialTheme.typography.bodyLarge)
                                 Text(
-                                    "Financial senders only",
-                                    style = MaterialTheme.typography.bodyLarge,
-                                )
-                                Text(
-                                    "Only treat SMS from recognised banks and financial services " +
-                                        "as transactions. Messages from other senders are ignored.",
+                                    "Edit names, categories, expense setting and matched tokens.",
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
-                            Switch(
-                                checked = smsFilter.financialSendersOnly,
-                                onCheckedChange = { vm.setFinancialSendersOnly(it) },
-                            )
-                        }
-                        if (smsFilter.financialSendersOnly) {
-                            Text(
-                                "Re-scan your inbox after changing this setting to apply it to " +
-                                    "previously received messages.",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-
-                        HorizontalDivider()
-
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                                Text(
-                                    "Predict merchant names",
-                                    style = MaterialTheme.typography.bodyLarge,
-                                )
-                                Text(
-                                    "Look up unknown merchants against an online company directory to " +
-                                        "guess a brand name. Off by default — it can invent names with no " +
-                                        "reference in the SMS. Sends the merchant token off-device.",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            Switch(
-                                checked = smsFilter.merchantPredictionEnabled,
-                                onCheckedChange = { vm.setMerchantPrediction(it) },
-                            )
-                        }
-                    }
-                }
-            }
-
-            item {
-                ElevatedSurfaceCard {
-                    Row(
-                        Modifier.fillMaxWidth().clickable { onOpenSenders() },
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                            Text("SMS senders", style = MaterialTheme.typography.bodyLarge)
-                            Text(
-                                "View all senders classified as financial or non-financial by the system.",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowForward,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-        }
-
-        if (SettingsSection.CURRENCY in sections) {
-            item { SectionHeader("Currency") }
-            item {
-                var showCurrencyDialog by remember { mutableStateOf(false) }
-                val resolvedCurrency by vm.resolvedPrimaryCurrency.collectAsStateWithLifecycle()
-                val currencyPrefs by vm.currencyPrefs.collectAsStateWithLifecycle()
-                val recomputeState by vm.recomputeState.collectAsStateWithLifecycle()
-
-                ElevatedSurfaceCard {
-                    Row(
-                        Modifier.fillMaxWidth().clickable { showCurrencyDialog = true },
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                            Text("Primary currency", style = MaterialTheme.typography.bodyLarge)
-                            Text(
-                                "$resolvedCurrency — ${online.velozen.spendvault.ui.util.Money.currencyName(resolvedCurrency)}" +
-                                    if (currencyPrefs.primaryCurrencyOverride == null) " (auto-detected)" else "",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Text(
-                                "Foreign-currency SMS are converted to this currency for totals.",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        if (recomputeState is SettingsViewModel.CurrencyRecomputeState.Working) {
-                            CircularProgressIndicator(Modifier.width(20.dp).height(20.dp), strokeWidth = 2.dp)
-                        } else {
                             Icon(
                                 Icons.AutoMirrored.Filled.ArrowForward,
                                 contentDescription = null,
@@ -550,135 +306,139 @@ fun SettingsScreen(
                         }
                     }
                 }
-
-                if (showCurrencyDialog) {
-                    CurrencyPickerDialog(
-                        detected = vm.detectedCurrency(),
-                        current = currencyPrefs.primaryCurrencyOverride,
-                        onSelect = { code ->
-                            vm.setPrimaryCurrency(code)
-                            showCurrencyDialog = false
-                        },
-                        onDismiss = { showCurrencyDialog = false },
-                    )
-                }
-
-                LaunchedEffect(recomputeState) {
-                    if (recomputeState is SettingsViewModel.CurrencyRecomputeState.Done) {
-                        vm.consumeRecomputeState()
-                    }
-                }
             }
-        }
 
-        if (SettingsSection.AI in sections) {
-            item { SectionHeader("AI") }
-            item {
-                ElevatedSurfaceCard {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (SettingsSection.SAVINGS in sections) {
+                item { SectionHeader("Savings") }
+                item {
+                    ElevatedSurfaceCard {
                         Row(
-                            Modifier.fillMaxWidth(),
+                            Modifier.fillMaxWidth().clickable { onOpenGoals() },
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                                Text("Use AI (OpenRouter) - Managed by Remote Config", style = MaterialTheme.typography.bodyLarge)
+                                Text("Savings goals", style = MaterialTheme.typography.bodyLarge)
                                 Text(
-                                    "Generate SMS parsing patterns and consolidate merchant names with an " +
-                                        "AI model. When off, SpendLens uses the on-device / copy-to-clipboard " +
-                                        "flow. Sends SMS templates and merchant names to OpenRouter. " +
-                                        "AI enablement is managed via Firebase Remote Config.",
+                                    "Track progress toward a target like a vacation or emergency fund.",
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
-                            Switch(
-                                checked = ai.enabled,
-                                enabled = false,
-                                onCheckedChange = { },
+                            Icon(
+                                Icons.AutoMirrored.Filled.ArrowForward,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
+                    }
+                }
+            }
 
-                        if (plan == Plan.FREE) {
+            if (SettingsSection.BACKUP in sections) {
+                item { SectionHeader("Backup & restore") }
+                item {
+                    val working = backupState is SettingsViewModel.BackupState.Working
+                    val tsFmt = remember { java.text.SimpleDateFormat("d MMM yyyy", java.util.Locale.getDefault()) }
+                    ElevatedSurfaceCard {
+                        Column {
                             Text(
-                                "AI features require the Premium plan (see the Plan section above).",
+                                "Encrypted, offline backup. Choose a password — it's the only way to restore, " +
+                                    "and SpendLens can't recover it. Nothing is uploaded.",
                                 style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.error,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-                        } else if (ai.enabled) {
-                            // Pull the catalogue once so the Model field can autocomplete slugs.
-                            LaunchedEffect(Unit) { vm.loadAiModels() }
-
-                            var model by remember { mutableStateOf(remoteConfig.getAiModel()) }
-                            OutlinedTextField(
-                                value = model,
-                                onValueChange = { },
-                                singleLine = true,
-                                readOnly = true,
-                                label = { Text("Model - Managed by Remote Config") },
-                                placeholder = { Text("provider/model-slug") },
-                                supportingText = {
-                                    Text(
-                                        "AI model is managed via Firebase Remote Config. Current model: ${remoteConfig.getAiModel()}",
-                                    )
+                            Spacer(Modifier.height(10.dp))
+                            Button(
+                                onClick = {
+                                    val name = "spendlens-backup-${java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(java.util.Date())}.slb"
+                                    exportPicker.launch(name)
                                 },
+                                enabled = !working,
                                 modifier = Modifier.fillMaxWidth(),
-                            )
-
-                            var apiKey by remember { mutableStateOf("") }
-                            OutlinedTextField(
-                                value = apiKey,
-                                onValueChange = { apiKey = it },
-                                singleLine = true,
-                                label = { Text("API key") },
-                                visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
-                                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
-                                    keyboardType = androidx.compose.ui.text.input.KeyboardType.Password,
-                                ),
-                                supportingText = {
-                                    Text(
-                                        when {
-                                            ai.hasOverrideKey -> "Using your saved key. Type a new one to replace, or clear it below."
-                                            ai.buildKeyPresent -> "Using the built-in key. Enter your own to override it."
-                                            else -> "No key set. Enter your OpenRouter API key to enable AI calls."
-                                        },
-                                    )
-                                },
+                            ) { Text("Create encrypted backup") }
+                            Spacer(Modifier.height(8.dp))
+                            OutlinedButton(
+                                onClick = { importPicker.launch(arrayOf("*/*")) },
+                                enabled = !working,
                                 modifier = Modifier.fillMaxWidth(),
-                            )
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(
-                                    onClick = { vm.setAiApiKey(apiKey); apiKey = "" },
-                                    enabled = apiKey.isNotBlank(),
-                                ) { Text("Save key") }
-                                if (ai.hasOverrideKey) {
-                                    OutlinedButton(onClick = { vm.setAiApiKey(null); apiKey = "" }) {
-                                        Text("Clear key")
-                                    }
+                            ) { Text("Restore from backup") }
+                            if (working) {
+                                Spacer(Modifier.height(8.dp))
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    CircularProgressIndicator(modifier = Modifier.height(16.dp), strokeWidth = 2.dp)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Working…", style = MaterialTheme.typography.labelMedium)
                                 }
                             }
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                lastBackupAt?.let { "Last backup: ${tsFmt.format(java.util.Date(it))}" } ?: "No backup yet",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
 
-                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text("Auto-categorise with AI", style = MaterialTheme.typography.bodyLarge)
+            if (SettingsSection.DATA in sections) {
+                item { SectionHeader("Data") }
+                item {
+                    ElevatedSurfaceCard {
+                        Column {
+                            Button(onClick = { vm.reimport(context) }, modifier = Modifier.fillMaxWidth()) {
+                                Text("Re-scan SMS inbox")
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            OutlinedButton(
+                                onClick = { vm.clearTransactions() },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text("Clear parsed transactions")
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (SettingsSection.SMS_FILTER in sections) {
+                item { SectionHeader("SMS Filtering") }
+                item {
+                    ElevatedSurfaceCard {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                                    Text(
+                                        "Financial senders only",
+                                        style = MaterialTheme.typography.bodyLarge,
+                                    )
+                                    Text(
+                                        "Only treat SMS from recognised banks and financial services " +
+                                            "as transactions. Messages from other senders are ignored.",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                Switch(
+                                    checked = smsFilter.financialSendersOnly,
+                                    onCheckedChange = { vm.setFinancialSendersOnly(it) },
+                                )
+                            }
+                            if (smsFilter.financialSendersOnly) {
                                 Text(
-                                    "AI assigns a category to transactions no keyword rule could classify. " +
-                                        "Runs automatically after SMS are parsed; each transaction is tried once. " +
-                                        "Tap to re-run over everything still uncategorised. Sends only merchant names.",
-                                    style = MaterialTheme.typography.labelMedium,
+                                    "Re-scan your inbox after changing this setting to apply it to " +
+                                        "previously received messages.",
+                                    style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
-                            Button(
-                                onClick = {
-                                    vm.recategorizeWithAi(context)
-                                    android.widget.Toast.makeText(
-                                        context,
-                                        "Auto-categorising uncategorised transactions…",
-                                        android.widget.Toast.LENGTH_SHORT,
-                                    ).show()
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                            ) { Text("Auto-categorise now") }
+
+                            HorizontalDivider()
 
                             Row(
                                 Modifier.fillMaxWidth(),
@@ -686,94 +446,316 @@ fun SettingsScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                                    Text("Show analysis banner", style = MaterialTheme.typography.bodyLarge)
                                     Text(
-                                        "Display a small banner while AI is categorising your transactions.",
+                                        "Predict merchant names",
+                                        style = MaterialTheme.typography.bodyLarge,
+                                    )
+                                    Text(
+                                        "Look up unknown merchants against an online company directory to " +
+                                            "guess a brand name. Off by default — it can invent names with no " +
+                                            "reference in the SMS. Sends the merchant token off-device.",
                                         style = MaterialTheme.typography.labelMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
                                 Switch(
-                                    checked = appearance.aiBannerEnabled,
-                                    onCheckedChange = { vm.setAiBannerEnabled(it) },
+                                    checked = smsFilter.merchantPredictionEnabled,
+                                    onCheckedChange = { vm.setMerchantPrediction(it) },
                                 )
                             }
                         }
                     }
                 }
-            }
-        }
 
-        if (SettingsSection.PRIVACY in sections) {
-            item { SectionHeader("Privacy") }
-            item {
-                ElevatedSurfaceCard {
-                    Text(
-                        "SMS are parsed on this device and stored in an encrypted database. " +
-                            "The only data that leaves your phone is the cleaned merchant name " +
-                            "(e.g. \"swiggy\"), sent to look up its proper brand name — never amounts, " +
-                            "account numbers or full messages. Looked-up names are cached locally.",
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                }
-            }
-        }
-
-        if (SettingsSection.PATTERNS in sections) {
-            item { SectionHeader("Patterns") }
-            item {
-                ElevatedSurfaceCard {
-                    Row(
-                        Modifier.fillMaxWidth().clickable { onOpenPatterns() },
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                            Text("SMS patterns (${patterns.size})", style = MaterialTheme.typography.bodyLarge)
-                            Text(
-                                "View, toggle, test and add the rules that read your SMS.",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                item {
+                    ElevatedSurfaceCard {
+                        Row(
+                            Modifier.fillMaxWidth().clickable { onOpenSenders() },
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                                Text("SMS senders", style = MaterialTheme.typography.bodyLarge)
+                                Text(
+                                    "View all senders classified as financial or non-financial by the system.",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Icon(
+                                Icons.AutoMirrored.Filled.ArrowForward,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowForward,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    }
+                }
+            }
+
+            if (SettingsSection.CURRENCY in sections) {
+                item { SectionHeader("Currency") }
+                item {
+                    var showCurrencyDialog by remember { mutableStateOf(false) }
+                    val resolvedCurrency by vm.resolvedPrimaryCurrency.collectAsStateWithLifecycle()
+                    val currencyPrefs by vm.currencyPrefs.collectAsStateWithLifecycle()
+                    val recomputeState by vm.recomputeState.collectAsStateWithLifecycle()
+
+                    ElevatedSurfaceCard {
+                        Row(
+                            Modifier.fillMaxWidth().clickable { showCurrencyDialog = true },
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                                Text("Primary currency", style = MaterialTheme.typography.bodyLarge)
+                                Text(
+                                    "$resolvedCurrency — ${online.velozen.spendvault.ui.util.Money.currencyName(resolvedCurrency)}" +
+                                        if (currencyPrefs.primaryCurrencyOverride == null) " (auto-detected)" else "",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Text(
+                                    "Foreign-currency SMS are converted to this currency for totals.",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            if (recomputeState is SettingsViewModel.CurrencyRecomputeState.Working) {
+                                CircularProgressIndicator(Modifier.width(20.dp).height(20.dp), strokeWidth = 2.dp)
+                            } else {
+                                Icon(
+                                    Icons.AutoMirrored.Filled.ArrowForward,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+
+                    if (showCurrencyDialog) {
+                        CurrencyPickerDialog(
+                            detected = vm.detectedCurrency(),
+                            current = currencyPrefs.primaryCurrencyOverride,
+                            onSelect = { code ->
+                                vm.setPrimaryCurrency(code)
+                                showCurrencyDialog = false
+                            },
+                            onDismiss = { showCurrencyDialog = false },
+                        )
+                    }
+
+                    LaunchedEffect(recomputeState) {
+                        if (recomputeState is SettingsViewModel.CurrencyRecomputeState.Done) {
+                            vm.consumeRecomputeState()
+                        }
+                    }
+                }
+            }
+
+            if (SettingsSection.AI in sections) {
+                item { SectionHeader("AI") }
+                item {
+                    ElevatedSurfaceCard {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                                    Text("Use AI (OpenRouter) - Managed by Remote Config", style = MaterialTheme.typography.bodyLarge)
+                                    Text(
+                                        "Generate SMS parsing patterns and consolidate merchant names with an " +
+                                            "AI model. When off, SpendLens uses the on-device / copy-to-clipboard " +
+                                            "flow. Sends SMS templates and merchant names to OpenRouter. " +
+                                            "AI enablement is managed via Firebase Remote Config.",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                Switch(
+                                    checked = ai.enabled,
+                                    enabled = false,
+                                    onCheckedChange = { },
+                                )
+                            }
+
+                            if (plan == Plan.FREE) {
+                                Text(
+                                    "AI features require the Premium plan (see the Plan section above).",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.error,
+                                )
+                            } else if (ai.enabled) {
+                                // Pull the catalogue once so the Model field can autocomplete slugs.
+                                LaunchedEffect(Unit) { vm.loadAiModels() }
+
+                                var model by remember { mutableStateOf(remoteConfig.getAiModel()) }
+                                OutlinedTextField(
+                                    value = model,
+                                    onValueChange = { },
+                                    singleLine = true,
+                                    readOnly = true,
+                                    label = { Text("Model - Managed by Remote Config") },
+                                    placeholder = { Text("provider/model-slug") },
+                                    supportingText = {
+                                        Text(
+                                            "AI model is managed via Firebase Remote Config. Current model: ${remoteConfig.getAiModel()}",
+                                        )
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+
+                                var apiKey by remember { mutableStateOf("") }
+                                OutlinedTextField(
+                                    value = apiKey,
+                                    onValueChange = { apiKey = it },
+                                    singleLine = true,
+                                    label = { Text("API key") },
+                                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                                        keyboardType = androidx.compose.ui.text.input.KeyboardType.Password,
+                                    ),
+                                    supportingText = {
+                                        Text(
+                                            when {
+                                                ai.hasOverrideKey -> "Using your saved key. Type a new one to replace, or clear it below."
+                                                ai.buildKeyPresent -> "Using the built-in key. Enter your own to override it."
+                                                else -> "No key set. Enter your OpenRouter API key to enable AI calls."
+                                            },
+                                        )
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Button(
+                                        onClick = { vm.setAiApiKey(apiKey); apiKey = "" },
+                                        enabled = apiKey.isNotBlank(),
+                                    ) { Text("Save key") }
+                                    if (ai.hasOverrideKey) {
+                                        OutlinedButton(onClick = { vm.setAiApiKey(null); apiKey = "" }) {
+                                            Text("Clear key")
+                                        }
+                                    }
+                                }
+
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text("Auto-categorise with AI", style = MaterialTheme.typography.bodyLarge)
+                                    Text(
+                                        "AI assigns a category to transactions no keyword rule could classify. " +
+                                            "Runs automatically after SMS are parsed; each transaction is tried once. " +
+                                            "Tap to re-run over everything still uncategorised. Sends only merchant names.",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                Button(
+                                    onClick = {
+                                        vm.recategorizeWithAi(context)
+                                        android.widget.Toast.makeText(
+                                            context,
+                                            "Auto-categorising uncategorised transactions…",
+                                            android.widget.Toast.LENGTH_SHORT,
+                                        ).show()
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) { Text("Auto-categorise now") }
+
+                                Row(
+                                    Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                                        Text("Show analysis banner", style = MaterialTheme.typography.bodyLarge)
+                                        Text(
+                                            "Display a small banner while AI is categorising your transactions.",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                    Switch(
+                                        checked = appearance.aiBannerEnabled,
+                                        onCheckedChange = { vm.setAiBannerEnabled(it) },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (SettingsSection.PRIVACY in sections) {
+                item { SectionHeader("Privacy") }
+                item {
+                    ElevatedSurfaceCard {
+                        Text(
+                            "SMS are parsed on this device and stored in an encrypted database. " +
+                                "The only data that leaves your phone is the cleaned merchant name " +
+                                "(e.g. \"swiggy\"), sent to look up its proper brand name — never amounts, " +
+                                "account numbers or full messages. Looked-up names are cached locally.",
+                            style = MaterialTheme.typography.bodyMedium,
                         )
                     }
                 }
             }
-        }
 
-        if (SettingsSection.DEVELOPER in sections) {
-            item { SectionHeader("Developer") }
-            item {
-                ElevatedSurfaceCard {
-                    Row(
-                        Modifier.fillMaxWidth().clickable { onOpenDebug() },
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                            Text("Developer options", style = MaterialTheme.typography.bodyLarge)
-                            Text(
-                                "Debug export, AI request tuning and diagnostic flags.",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            if (SettingsSection.PATTERNS in sections) {
+                item { SectionHeader("Patterns") }
+                item {
+                    ElevatedSurfaceCard {
+                        Row(
+                            Modifier.fillMaxWidth().clickable { onOpenPatterns() },
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                                Text("SMS patterns (${patterns.size})", style = MaterialTheme.typography.bodyLarge)
+                                Text(
+                                    "View, toggle, test and add the rules that read your SMS.",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Icon(
+                                Icons.AutoMirrored.Filled.ArrowForward,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowForward,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
                     }
                 }
             }
-        }
 
-        item { Spacer(Modifier.height(24.dp)) }
+            if (SettingsSection.DEVELOPER in sections) {
+                item { SectionHeader("Developer") }
+                item {
+                    ElevatedSurfaceCard {
+                        Row(
+                            Modifier.fillMaxWidth().clickable { onOpenDebug() },
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                                Text("Developer options", style = MaterialTheme.typography.bodyLarge)
+                                Text(
+                                    "Debug export, AI request tuning and diagnostic flags.",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Icon(
+                                Icons.AutoMirrored.Filled.ArrowForward,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+
+            item { Spacer(Modifier.height(24.dp)) }
+        }
     }
 }
 
@@ -827,7 +809,7 @@ private fun <T> SegmentedChoice(
  * to right now, shown so the auto-detect row is self-explanatory.
  */
 @Composable
-private fun CurrencyPickerDialog(
+internal fun CurrencyPickerDialog(
     detected: String,
     current: String?,
     onSelect: (String?) -> Unit,
@@ -887,7 +869,7 @@ private fun CurrencyOptionRow(label: String, sublabel: String? = null, selected:
  * CharArray the caller wipes after use.
  */
 @Composable
-private fun BackupPasswordDialog(
+internal fun BackupPasswordDialog(
     confirm: Boolean,
     onDismiss: () -> Unit,
     onConfirm: (CharArray) -> Unit,

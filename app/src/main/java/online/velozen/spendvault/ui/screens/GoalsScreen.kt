@@ -60,14 +60,7 @@ fun GoalsScreen(vm: GoalsViewModel, onBack: () -> Unit = {}) {
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("Savings Goals") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                    }
-                },
-            )
+            online.velozen.spendvault.ui.components.SubScreenHeader(title = "Savings goals", onBack = onBack)
         },
         floatingActionButton = {
             FloatingActionButton(

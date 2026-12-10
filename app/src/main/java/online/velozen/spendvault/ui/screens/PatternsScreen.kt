@@ -81,53 +81,41 @@ fun PatternsScreen(vm: SettingsViewModel, onBack: () -> Unit = {}) {
         )
     }
 
-    LazyColumn(
-        Modifier.fillMaxSize().padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        item {
-            Row(
-                Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IconButton(onClick = onBack) {
-                    Icon(
-                        Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Back",
-                        tint = MaterialTheme.colorScheme.onSurface,
-                    )
+    Column(Modifier.fillMaxSize()) {
+        online.velozen.spendvault.ui.components.SubScreenHeader(title = "SMS patterns", onBack = onBack)
+        LazyColumn(
+            Modifier.fillMaxWidth().weight(1f).padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+
+            item {
+                Text(
+                    "These rules read your bank and payment SMS. Add your own to capture a format the " +
+                        "built-ins miss, or turn one off if it's matching the wrong messages.",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 4.dp),
+                )
+            }
+
+            item { AddPatternCard(onSave = vm::savePattern) }
+
+            item { SectionHeader("All patterns (${patterns.size})") }
+
+            items(patterns, key = { it.id }) { p -> PatternRow(p, vm) }
+
+            item {
+                if (patterns.isNotEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(
+                        onClick = { showClearDialog = true },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    ) { Text("Delete all patterns") }
                 }
-                Text("SMS patterns", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
             }
+            item { Spacer(Modifier.height(24.dp)) }
         }
-
-        item {
-            Text(
-                "These rules read your bank and payment SMS. Add your own to capture a format the " +
-                    "built-ins miss, or turn one off if it's matching the wrong messages.",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(bottom = 4.dp),
-            )
-        }
-
-        item { AddPatternCard(onSave = vm::savePattern) }
-
-        item { SectionHeader("All patterns (${patterns.size})") }
-
-        items(patterns, key = { it.id }) { p -> PatternRow(p, vm) }
-
-        item {
-            if (patterns.isNotEmpty()) {
-                Spacer(Modifier.height(8.dp))
-                OutlinedButton(
-                    onClick = { showClearDialog = true },
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                ) { Text("Delete all patterns") }
-            }
-        }
-        item { Spacer(Modifier.height(24.dp)) }
     }
 }
 

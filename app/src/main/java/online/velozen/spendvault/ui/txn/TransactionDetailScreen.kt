@@ -1,6 +1,7 @@
 package online.velozen.spendvault.ui.txn
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,8 +33,6 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -100,12 +99,10 @@ fun TransactionDetail(
         containerColor = LL2.Bg,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
-            TopAppBar(
-                title = { Text("Transaction", fontFamily = JakartaSans, fontWeight = FontWeight.Bold, color = LL2.Text) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = LL2.Text) }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = LL2.Bg),
+            online.velozen.spendvault.ui.components.SubScreenHeader(
+                title = "Transaction",
+                onBack = onBack,
+                modifier = Modifier.background(LL2.Bg).statusBarsPadding(),
             )
         },
     ) { padding ->

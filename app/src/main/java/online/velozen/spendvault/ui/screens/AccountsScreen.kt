@@ -65,6 +65,7 @@ import online.velozen.spendvault.ui.components.GlassCard
 import online.velozen.spendvault.ui.components.LocalPrimaryCurrency
 import online.velozen.spendvault.ui.components.MonthDropdown
 import online.velozen.spendvault.ui.components.SectionHeader
+import online.velozen.spendvault.ui.components.SubScreenHeader
 import online.velozen.spendvault.ui.components.SummaryStat
 import online.velozen.spendvault.ui.components.TransactionRow
 import online.velozen.spendvault.ui.theme.BankBranding
@@ -83,10 +84,10 @@ fun AccountsScreen(
     onOpenCreditCards: () -> Unit = {},
     /** Pre-opens one account's detail (deep link from a Finance-home tile). */
     initialOpenKey: String? = null,
+    onBack: () -> Unit = {},
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
     var openKey by remember(initialOpenKey) { mutableStateOf(initialOpenKey) }
-    var showEmpty by remember { mutableStateOf(false) }
     val open = openKey?.let { key ->
         (state.bankAccounts + state.cards).firstOrNull { it.accountKey == key }
     }
@@ -106,6 +107,22 @@ fun AccountsScreen(
         return
     }
 
+    Column(Modifier.fillMaxSize()) {
+        SubScreenHeader(title = "Accounts", onBack = onBack)
+        Box(Modifier.fillMaxWidth().weight(1f)) {
+            AccountsList(vm = vm, onOpenAccount = { openKey = it }, onOpenCreditCards = onOpenCreditCards)
+        }
+    }
+}
+
+@Composable
+private fun AccountsList(
+    vm: AccountsViewModel,
+    onOpenAccount: (String) -> Unit,
+    onOpenCreditCards: () -> Unit,
+) {
+    val state by vm.state.collectAsStateWithLifecycle()
+    var showEmpty by remember { mutableStateOf(false) }
     val banks = if (showEmpty) state.bankAccounts else state.bankAccounts.filter { it.hasActivity }
     val hiddenCount = state.bankAccounts.count { !it.hasActivity }
 
@@ -174,7 +191,7 @@ fun AccountsScreen(
                     BankAccountRow(
                         acct = acct,
                         modifier = mod,
-                        onClick = { openKey = acct.accountKey },
+                        onClick = { onOpenAccount(acct.accountKey) },
                         onRename = { vm.setAccountName(acct.accountKey, it) },
                     )
                 }
@@ -758,59 +775,49 @@ internal fun AccountDetail(
         )
     }
 
-    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 4.dp)) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to accounts")
-            }
-            Column(Modifier.padding(start = 4.dp)) {
-                Text(
-                    "${if (account.isCard) "💳" else "🏦"}  ${account.accountKey}",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                )
-                Text(
-                    "${account.channel.ifBlank { if (account.isCard) "CARD" else "BANK" }} · $monthLabel",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
+    Column(Modifier.fillMaxSize()) {
+        SubScreenHeader(
+            title = "${if (account.isCard) "💳" else "🏦"}  ${account.accountKey}",
+            subtitle = "${account.channel.ifBlank { if (account.isCard) "CARD" else "BANK" }} · $monthLabel",
+            onBack = onBack,
+        )
+        Column(Modifier.fillMaxWidth().weight(1f).padding(horizontal = 16.dp)) {
 
-        // Payment reminder banner — shown when due within 7 days and not yet paid
-        if (account.isCard && !account.isStatementPaid) {
-            val dueDate = account.billDueDate
-            val daysUntilDue = dueDate?.let { (it - System.currentTimeMillis()) / 86_400_000L }
-            if (daysUntilDue != null && daysUntilDue in 0L..7L) {
-                Spacer(Modifier.height(4.dp))
-                PaymentReminderBanner(
-                    daysUntilDue = daysUntilDue,
-                    dueDate = dueDate,
-                    totalDue = account.billTotalDueMinor,
-                )
-            }
-        }
-
-        Spacer(Modifier.height(4.dp))
-        ElevatedSurfaceCard {
-            AccountStats(
-                acct = account,
-                onEditCycleDay = { showCyclePicker = true },
-                onEditBalance = { showBalanceEditor = true },
-                onRecordPayment = { showPaymentDialog = true },
-            )
-        }
-        Spacer(Modifier.height(8.dp))
-        SectionHeader("Transactions (${account.txnCount})")
-        if (account.transactions.isEmpty()) {
-            EmptyHint("No transactions on this account in $monthLabel.")
-        } else {
-            LazyColumn(Modifier.fillMaxSize()) {
-                items(account.transactions, key = { it.id }) { txn ->
-                    TransactionRow(txn, categories, onClick = { onTransactionClick(txn) })
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+            // Payment reminder banner — shown when due within 7 days and not yet paid
+            if (account.isCard && !account.isStatementPaid) {
+                val dueDate = account.billDueDate
+                val daysUntilDue = dueDate?.let { (it - System.currentTimeMillis()) / 86_400_000L }
+                if (daysUntilDue != null && daysUntilDue in 0L..7L) {
+                    Spacer(Modifier.height(4.dp))
+                    PaymentReminderBanner(
+                        daysUntilDue = daysUntilDue,
+                        dueDate = dueDate,
+                        totalDue = account.billTotalDueMinor,
+                    )
                 }
-                item { Spacer(Modifier.height(24.dp)) }
+            }
+
+            Spacer(Modifier.height(4.dp))
+            ElevatedSurfaceCard {
+                AccountStats(
+                    acct = account,
+                    onEditCycleDay = { showCyclePicker = true },
+                    onEditBalance = { showBalanceEditor = true },
+                    onRecordPayment = { showPaymentDialog = true },
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            SectionHeader("Transactions (${account.txnCount})")
+            if (account.transactions.isEmpty()) {
+                EmptyHint("No transactions on this account in $monthLabel.")
+            } else {
+                LazyColumn(Modifier.fillMaxSize()) {
+                    items(account.transactions, key = { it.id }) { txn ->
+                        TransactionRow(txn, categories, onClick = { onTransactionClick(txn) })
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                    }
+                    item { Spacer(Modifier.height(24.dp)) }
+                }
             }
         }
     }

@@ -42,21 +42,7 @@ fun PrivacyDataScreen(vm: SettingsViewModel, onBack: () -> Unit) {
 
     Column(Modifier.fillMaxSize().background(LL2.Bg)) {
         // Header pinned above the list so it does not scroll away.
-        Row(
-            Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = LL2.Text)
-            }
-            Text(
-                "Privacy & data sharing",
-                fontFamily = JakartaSans,
-                fontWeight = FontWeight.ExtraBold,
-                fontSize = 22.sp,
-                color = LL2.Text,
-            )
-        }
+        online.velozen.spendvault.ui.components.SubScreenHeader(title = "Privacy & data sharing", onBack = onBack)
 
         LazyColumn(
             Modifier.fillMaxWidth().weight(1f),

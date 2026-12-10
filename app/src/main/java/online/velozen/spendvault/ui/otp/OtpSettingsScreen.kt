@@ -86,100 +86,97 @@ internal fun OtpSettingsScreen(
         if (settings.readAppNotifications) vm.loadApps()
     }
 
-    Column(
-        Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = OtpColors.Text)
-            }
-            Text("OTP settings", color = OtpColors.Text, fontFamily = JakartaSans, fontWeight = FontWeight.Bold, fontSize = 22.sp)
-        }
-
-        Group("Detection") {
-            ToggleRow("Detect OTPs in SMS", null, settings.detectSms) { on -> vm.updateSettings { it.copy(detectSms = on) } }
-            ToggleRow(
-                title = "Read OTPs from app notifications",
-                subtitle = when {
-                    !settings.readAppNotifications -> "Gmail, WhatsApp, bank apps"
-                    accessGranted -> "Notification access granted"
-                    else -> "Notification access needed — tap to grant"
-                },
-                checked = settings.readAppNotifications && accessGranted,
-                subtitleColor = if (settings.readAppNotifications && !accessGranted) OtpColors.Warning else OtpColors.Muted,
-                onRowClick = if (settings.readAppNotifications && !accessGranted) onRequestNotificationAccess else null,
-            ) { on ->
-                if (on && !accessGranted) {
-                    onRequestNotificationAccess()
-                } else {
-                    vm.updateSettings { it.copy(readAppNotifications = on) }
+    Column(Modifier.fillMaxSize()) {
+        online.velozen.spendvault.ui.components.SubScreenHeader(title = "OTP settings", onBack = onBack)
+        Column(
+            Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Group("Detection") {
+                ToggleRow("Detect OTPs in SMS", null, settings.detectSms) { on -> vm.updateSettings { it.copy(detectSms = on) } }
+                ToggleRow(
+                    title = "Read OTPs from app notifications",
+                    subtitle = when {
+                        !settings.readAppNotifications -> "Gmail, WhatsApp, bank apps"
+                        accessGranted -> "Notification access granted"
+                        else -> "Notification access needed — tap to grant"
+                    },
+                    checked = settings.readAppNotifications && accessGranted,
+                    subtitleColor = if (settings.readAppNotifications && !accessGranted) OtpColors.Warning else OtpColors.Muted,
+                    onRowClick = if (settings.readAppNotifications && !accessGranted) onRequestNotificationAccess else null,
+                ) { on ->
+                    if (on && !accessGranted) {
+                        onRequestNotificationAccess()
+                    } else {
+                        vm.updateSettings { it.copy(readAppNotifications = on) }
+                    }
+                }
+                if (settings.readAppNotifications && accessGranted) {
+                    AppAllowlist(settings, apps, showAllApps, onShowAll = { showAllApps = true }, vm = vm)
                 }
             }
-            if (settings.readAppNotifications && accessGranted) {
-                AppAllowlist(settings, apps, showAllApps, onShowAll = { showAllApps = true }, vm = vm)
-            }
-        }
 
-        Group("When a code arrives") {
-            ToggleRow("Auto-copy new OTP", "Copies silently and shows a toast", settings.autoCopy) { on ->
-                vm.updateSettings { it.copy(autoCopy = on) }
+            Group("When a code arrives") {
+                ToggleRow("Auto-copy new OTP", "Copies silently and shows a toast", settings.autoCopy) { on ->
+                    vm.updateSettings { it.copy(autoCopy = on) }
+                }
+                ToggleRow("Show heads-up popup", null, settings.headsUp) { on -> vm.updateSettings { it.copy(headsUp = on) } }
+                ToggleRow("Hide OTP on lock screen", null, settings.hideOnLockScreen) { on ->
+                    vm.updateSettings { it.copy(hideOnLockScreen = on) }
+                }
+                Text("Clear clipboard after", color = OtpColors.Text, fontSize = 15.sp, modifier = Modifier.padding(top = 8.dp))
+                Segmented(
+                    options = OtpSettings.CLIPBOARD_CLEAR_CHOICES,
+                    selected = settings.clipboardClearSeconds,
+                    label = { if (it == 0) "Never" else if (it < 60) "${it}s" else "${it / 60} min" },
+                ) { secs -> vm.updateSettings { it.copy(clipboardClearSeconds = secs) } }
             }
-            ToggleRow("Show heads-up popup", null, settings.headsUp) { on -> vm.updateSettings { it.copy(headsUp = on) } }
-            ToggleRow("Hide OTP on lock screen", null, settings.hideOnLockScreen) { on ->
-                vm.updateSettings { it.copy(hideOnLockScreen = on) }
+
+            Group("Privacy") {
+                ToggleRow("Block screenshots in OTP Vault", null, settings.blockScreenshots) { on ->
+                    vm.updateSettings { it.copy(blockScreenshots = on) }
+                }
+                ToggleRow(
+                    "Require biometric to open vault",
+                    if (lockAvailable) "Separate from the app lock" else "Set up a screen lock to use this",
+                    settings.requireBiometric && lockAvailable,
+                    enabled = lockAvailable,
+                ) { on -> vm.updateSettings { it.copy(requireBiometric = on) } }
             }
-            Text("Clear clipboard after", color = OtpColors.Text, fontSize = 15.sp, modifier = Modifier.padding(top = 8.dp))
-            Segmented(
-                options = OtpSettings.CLIPBOARD_CLEAR_CHOICES,
-                selected = settings.clipboardClearSeconds,
-                label = { if (it == 0) "Never" else if (it < 60) "${it}s" else "${it / 60} min" },
-            ) { secs -> vm.updateSettings { it.copy(clipboardClearSeconds = secs) } }
-        }
 
-        Group("Privacy") {
-            ToggleRow("Block screenshots in OTP Vault", null, settings.blockScreenshots) { on ->
-                vm.updateSettings { it.copy(blockScreenshots = on) }
+            Group("Retention") {
+                Text("Delete OTPs after", color = OtpColors.Text, fontSize = 15.sp)
+                Segmented(OtpRetention.entries, settings.retention, label = { it.label }) { vm.setRetention(it) }
+                ToggleRow(
+                    "Also delete OTP SMS",
+                    "Removes the original message too. Only when SpendVault is your default SMS app.",
+                    settings.deleteOtpSms,
+                    enabled = settings.retention != OtpRetention.NEVER,
+                ) { on -> vm.setDeleteOtpSms(on) }
             }
-            ToggleRow(
-                "Require biometric to open vault",
-                if (lockAvailable) "Separate from the app lock" else "Set up a screen lock to use this",
-                settings.requireBiometric && lockAvailable,
-                enabled = lockAvailable,
-            ) { on -> vm.updateSettings { it.copy(requireBiometric = on) } }
-        }
 
-        Group("Retention") {
-            Text("Delete OTPs after", color = OtpColors.Text, fontSize = 15.sp)
-            Segmented(OtpRetention.entries, settings.retention, label = { it.label }) { vm.setRetention(it) }
-            ToggleRow(
-                "Also delete OTP SMS",
-                "Removes the original message too. Only when SpendVault is your default SMS app.",
-                settings.deleteOtpSms,
-                enabled = settings.retention != OtpRetention.NEVER,
-            ) { on -> vm.setDeleteOtpSms(on) }
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(OtpColors.OtpBg)
+                    .padding(16.dp),
+            ) {
+                Icon(Icons.Outlined.Info, contentDescription = null, tint = OtpColors.Otp, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    "Only codes are saved. Other notification text is never stored. OTPs never leave this device and are excluded from backup.",
+                    color = OtpColors.Muted,
+                    fontSize = 13.sp,
+                )
+            }
+            Spacer(Modifier.height(24.dp))
         }
-
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(top = 8.dp)
-                .clip(RoundedCornerShape(18.dp))
-                .background(OtpColors.OtpBg)
-                .padding(16.dp),
-        ) {
-            Icon(Icons.Outlined.Info, contentDescription = null, tint = OtpColors.Otp, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(10.dp))
-            Text(
-                "Only codes are saved. Other notification text is never stored. OTPs never leave this device and are excluded from backup.",
-                color = OtpColors.Muted,
-                fontSize = 13.sp,
-            )
-        }
-        Spacer(Modifier.height(24.dp))
     }
 }
 

@@ -87,20 +87,11 @@ fun MerchantsScreen(vm: MerchantsViewModel, onBack: () -> Unit) {
     }
 
     Column(Modifier.fillMaxSize()) {
-        Row(
-            Modifier.fillMaxWidth().padding(start = 4.dp, end = 16.dp, top = 4.dp, bottom = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = MaterialTheme.colorScheme.onSurface)
-            }
-            Text(
-                "Merchants (${state.items.size})",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-        }
+        online.velozen.spendvault.ui.components.SubScreenHeader(
+            title = "Merchants",
+            subtitle = "${state.items.size} merchants",
+            onBack = onBack,
+        )
 
         LazyColumn(
             Modifier.fillMaxSize().padding(horizontal = 16.dp),

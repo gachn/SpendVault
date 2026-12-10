@@ -85,21 +85,7 @@ fun MerchantDetailScreen(
 
     Column(Modifier.fillMaxSize()) {
         // ── Header with back ─────────────────────────────────────────────────
-        Row(
-            Modifier.fillMaxWidth().padding(start = 4.dp, end = 16.dp, top = 4.dp, bottom = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = MaterialTheme.colorScheme.onSurface)
-            }
-            Text(
-                counterparty,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.weight(1f),
-            )
-        }
+        online.velozen.spendvault.ui.components.SubScreenHeader(title = counterparty, onBack = onBack)
 
         LazyColumn(
             Modifier.fillMaxSize().padding(horizontal = 16.dp),

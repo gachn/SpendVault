@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -86,27 +87,53 @@ fun HeaderAction(icon: ImageVector, contentDescription: String, onClick: () -> U
     }
 }
 
-/** Header for finance sub-screens (History, Accounts, Budgets, Bills…): back arrow + title. */
+/**
+ * The one header every pushed (non-tab) screen draws: back arrow, title, optional one-line
+ * subtitle, then trailing actions. Screens never build their own back bar — use this so every
+ * secondary screen has the same height, type and colours.
+ *
+ * It does not pad for the status bar: screens under the main scaffold get that from the
+ * scaffold's top bar; edge-to-edge screens (messaging) pass `Modifier.statusBarsPadding()`.
+ */
 @Composable
-fun SubScreenHeader(title: String, onBack: () -> Unit, modifier: Modifier = Modifier) {
+fun SubScreenHeader(
+    title: String,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    actions: @Composable RowScope.() -> Unit = {},
+) {
     Row(
-        modifier.fillMaxWidth().background(LL2.Bg).heightIn(min = 56.dp)
-            .padding(start = 4.dp, end = 16.dp, top = 4.dp, bottom = 4.dp),
+        modifier.fillMaxWidth().background(LL2.Bg).heightIn(min = 64.dp)
+            .padding(start = 4.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         IconButton(onClick = onBack) {
             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = LL2.Text)
         }
-        Text(
-            title,
-            fontFamily = JakartaSans,
-            fontWeight = FontWeight.ExtraBold,
-            fontSize = 22.sp,
-            color = LL2.Text,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        Column(Modifier.weight(1f)) {
+            Text(
+                title,
+                fontFamily = JakartaSans,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 22.sp,
+                letterSpacing = (-0.3).sp,
+                color = LL2.Text,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (!subtitle.isNullOrBlank()) {
+                Text(
+                    subtitle,
+                    fontSize = 12.sp,
+                    color = LL2.TextMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        actions()
     }
 }
 
