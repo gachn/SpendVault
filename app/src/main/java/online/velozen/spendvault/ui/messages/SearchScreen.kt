@@ -178,18 +178,3 @@ private fun Hint(text: String) {
         Text(text, color = LL2.TextMuted)
     }
 }
-
-/** OTPs tab placeholder until the OTP vault (P0-c) lands. */
-@Composable
-fun OtpPlaceholderScreen() {
-    Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Icon(Icons.Filled.Lock, null, tint = LL2.Otp, modifier = Modifier.size(48.dp))
-            Text("OTP vault", color = LL2.Text, fontFamily = JakartaSans, fontWeight = FontWeight.Bold, fontSize = 20.sp)
-            Text(
-                "One-time codes will collect here, ready to copy, and expire on their own.",
-                color = LL2.TextMuted,
-            )
-        }
-    }
-}

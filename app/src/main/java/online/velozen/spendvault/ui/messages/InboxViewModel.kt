@@ -45,6 +45,8 @@ data class ConversationRow(
     val txnAmountMinor: Long?,
     val txnDirection: String?,
     val txnCurrency: String?,
+    /** Linked transaction of the newest message; the amount chip opens it. */
+    val txnId: Long? = null,
 )
 
 data class TabCount(val tab: InboxTab, val unread: Int)
@@ -82,6 +84,7 @@ object InboxFilter {
             txnAmountMinor = c.txnAmountMinor,
             txnDirection = c.txnDirection,
             txnCurrency = c.txnCurrency,
+            txnId = c.txnId,
         )
     }
 

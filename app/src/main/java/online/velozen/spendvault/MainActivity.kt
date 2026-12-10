@@ -48,7 +48,6 @@ import kotlinx.coroutines.launch
 
 class MainActivity : FragmentActivity() {
 
-    private val pendingTxnId = MutableStateFlow<Long?>(null)
     private val pendingMessaging = MutableStateFlow<online.velozen.spendvault.ui.messages.MessagingLaunch?>(null)
     private val locked = MutableStateFlow(false)
 
@@ -80,7 +79,6 @@ class MainActivity : FragmentActivity() {
         }
 
         enableEdgeToEdge()
-        pendingTxnId.value = intent.getLongExtra(EXTRA_TXN_ID, -1L).takeIf { it != -1L }
         pendingMessaging.value = messagingLaunchOf(intent)
         // Cold start: lock immediately if the feature is on.
         locked.value = settingsStore.isAppLockEnabled()
@@ -94,7 +92,6 @@ class MainActivity : FragmentActivity() {
                 ThemeMode.LIGHT -> false
                 ThemeMode.DARK -> true
             }
-            val txnId by pendingTxnId.collectAsState()
             val messagingLaunch by pendingMessaging.collectAsState()
             val isLocked by locked.collectAsState()
             SpendVaultTheme(darkTheme = darkTheme, dynamicColor = appearance.dynamicColor) {
@@ -103,8 +100,6 @@ class MainActivity : FragmentActivity() {
                 } else {
                     SpendVaultRoot(
                         container = container,
-                        initialTxnId = txnId,
-                        onTxnIdConsumed = { pendingTxnId.value = null },
                         messagingLaunch = messagingLaunch,
                         onMessagingLaunchConsumed = { pendingMessaging.value = null },
                     )
@@ -132,7 +127,21 @@ class MainActivity : FragmentActivity() {
         super.onResume()
         // SPEC §3: SMS mode is re-evaluated on every resume (role grant / revoke, READ_SMS changes).
         val container = (application as SpendVaultApp).container
-        container.smsRoleManager.refresh { _, _ -> container.startMessagingSync() }
+        container.smsRoleManager.refresh { old, new ->
+            container.startMessagingSync()
+            // Role revoked at runtime (user picked another SMS app): degrade to Companion mode.
+            // Sending already routes through the system app and the inbox shows the companion
+            // banner; tell the user once why replies now leave SpendVault.
+            if (old == online.velozen.spendvault.sms.role.SmsMode.FULL &&
+                new != online.velozen.spendvault.sms.role.SmsMode.FULL
+            ) {
+                android.widget.Toast.makeText(
+                    this,
+                    "SpendVault is no longer your default SMS app. Switched to read-only mode.",
+                    android.widget.Toast.LENGTH_LONG,
+                ).show()
+            }
+        }
     }
 
     override fun onStart() {
@@ -192,7 +201,7 @@ class MainActivity : FragmentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        pendingTxnId.value = intent.getLongExtra(EXTRA_TXN_ID, -1L).takeIf { it != -1L }
+        setIntent(intent)
         messagingLaunchOf(intent)?.let { pendingMessaging.value = it }
     }
 
@@ -203,6 +212,8 @@ class MainActivity : FragmentActivity() {
             data = intent.dataString,
             threadId = if (intent.hasExtra(EXTRA_THREAD_ID)) intent.getLongExtra(EXTRA_THREAD_ID, 0L) else null,
             bodyExtra = intent.getStringExtra("sms_body") ?: intent.getStringExtra(Intent.EXTRA_TEXT),
+            otpId = intent.getLongExtra(online.velozen.spendvault.otp.OtpNotifier.EXTRA_OPEN_OTP_ID, -1L).takeIf { it > 0 },
+            transactionId = intent.getLongExtra(EXTRA_TXN_ID, -1L).takeIf { it > 0 },
         )
     }
 

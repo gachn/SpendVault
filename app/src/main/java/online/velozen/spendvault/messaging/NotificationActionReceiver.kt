@@ -21,6 +21,20 @@ class NotificationActionReceiver : BroadcastReceiver() {
                 val text = RemoteInput.getResultsFromIntent(intent)?.getCharSequence(KEY_REPLY)?.toString()?.trim()
                 val address = intent.getStringExtra(EXTRA_ADDRESS)
                 if (text.isNullOrEmpty() || address.isNullOrBlank()) return
+                // Role revoked since the notification was posted (SPEC §3): a non-default app must
+                // not write the provider; drop the reply and clear the stale notification. The
+                // thread still opens on tap, where Companion mode sends through the system app.
+                if (!container.smsRoleManager.isRoleHeld()) {
+                    android.util.Log.w("NotificationReply", "not the default SMS app any more; reply dropped")
+                    androidx.core.app.NotificationManagerCompat.from(context)
+                        .cancel(NotificationPolicy.notificationId(threadId))
+                    android.widget.Toast.makeText(
+                        context,
+                        "SpendVault is no longer your default SMS app. Open the chat to reply.",
+                        android.widget.Toast.LENGTH_LONG,
+                    ).show()
+                    return
+                }
                 runAsync("NotificationReply") {
                     container.smsSender.send(address, text, subId = null)
                     // Marking read also cancels the notification, which clears the reply spinner.
