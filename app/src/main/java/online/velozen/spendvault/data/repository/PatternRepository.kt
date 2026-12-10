@@ -4,6 +4,7 @@ import online.velozen.spendvault.data.db.PatternDao
 import online.velozen.spendvault.data.db.PatternSource
 import online.velozen.spendvault.data.db.SmsPatternEntity
 import online.velozen.spendvault.parser.BuiltinPatterns
+import online.velozen.spendvault.parser.PatternRegex
 import online.velozen.spendvault.parser.model.CompiledPattern
 import kotlinx.coroutines.flow.Flow
 
@@ -82,7 +83,7 @@ class PatternRepository(private val dao: PatternDao) {
         CompiledPattern(
             id = id,
             priority = priority,
-            body = Regex(bodyRegex),
+            body = PatternRegex.compile(bodyRegex),
             sender = senderRegex?.let { Regex(it) },
         )
     }.getOrNull()

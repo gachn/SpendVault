@@ -32,6 +32,7 @@ import online.velozen.spendvault.parser.BalanceExtractor
 import online.velozen.spendvault.parser.DuplicateDetector
 import online.velozen.spendvault.parser.FinancialSenderFilter
 import online.velozen.spendvault.parser.FinancialSmsFilter
+import online.velozen.spendvault.parser.PatternRegex
 import online.velozen.spendvault.parser.MerchantEchoDetector
 import online.velozen.spendvault.parser.MerchantExtractor
 import online.velozen.spendvault.parser.PatternEngine
@@ -698,7 +699,7 @@ class SmsProcessor(
         name: String,
         viaAi: Boolean,
     ): Long? {
-        val body = runCatching { Regex(bodyRegex) }.getOrNull() ?: return null
+        val body = runCatching { PatternRegex.compile(bodyRegex) }.getOrNull() ?: return null
         val sender = senderRegex?.let { runCatching { Regex(it) }.getOrNull() }
         // Validate: the generated pattern must actually extract a transaction from its source.
         val candidate = CompiledPattern(id = 0, priority = LEARNED_PRIORITY, body = body, sender = sender)

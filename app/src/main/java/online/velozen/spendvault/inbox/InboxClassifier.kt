@@ -1,5 +1,6 @@
 package online.velozen.spendvault.inbox
 
+import online.velozen.spendvault.parser.PatternRegex
 import online.velozen.spendvault.parser.BuiltinPatterns
 import online.velozen.spendvault.parser.FinancialSenderFilter
 import online.velozen.spendvault.inbox.SenderId.DltType
@@ -210,7 +211,7 @@ class InboxClassifier(rules: Collection<SenderRule> = emptyList()) {
         private const val CURRENCY = "(?:inr|rs[.:]?|usd|eur|gbp|aed|[₹$€£])"
 
         private val seedPatterns: List<Regex> by lazy {
-            BuiltinPatterns.seeds.mapNotNull { runCatching { Regex(it.bodyRegex) }.getOrNull() }
+            BuiltinPatterns.seeds.mapNotNull { runCatching { PatternRegex.compile(it.bodyRegex) }.getOrNull() }
         }
 
         // OTP

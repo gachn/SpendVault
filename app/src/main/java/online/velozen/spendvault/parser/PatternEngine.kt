@@ -18,8 +18,13 @@ class PatternEngine {
      * domestic bank alerts) is assumed to be in local currency rather than hardcoded to INR.
      */
     fun match(sms: SmsMessage, patterns: List<CompiledPattern>, defaultCurrency: String = "INR"): MatchResult? {
-        for (pattern in patterns) {
-            if (pattern.sender != null && !pattern.sender.containsMatchIn(sms.sender)) continue
+        val candidates: Sequence<CompiledPattern> =
+            if (patterns.size < INDEX_MIN_SIZE) {
+                patterns.asSequence().filter { it.sender == null || it.sender.containsMatchIn(sms.sender) }
+            } else {
+                indexFor(patterns).candidates(sms.sender, sms.body)
+            }
+        for (pattern in candidates) {
             val m = pattern.body.find(sms.body) ?: continue
 
             val amount = Normalize.amountToMinor(m.groupOrNull("amount")) ?: continue
@@ -37,6 +42,24 @@ class PatternEngine {
             return MatchResult(pattern.id, txn)
         }
         return null
+    }
+
+    /**
+     * Index for [patterns], rebuilt only when a different list instance arrives.
+     * [online.velozen.spendvault.data.repository.PatternRepository.compiled] returns the same
+     * cached list until the pattern set changes, so in practice this builds once per change.
+     */
+    private fun indexFor(patterns: List<CompiledPattern>): PatternIndex {
+        index?.let { if (it.source === patterns) return it }
+        return PatternIndex(patterns).also { index = it }
+    }
+
+    @Volatile
+    private var index: PatternIndex? = null
+
+    private companion object {
+        /** Below this a plain scan is as fast, and one-off candidate lists don't evict the index. */
+        const val INDEX_MIN_SIZE = 8
     }
 }
 
