@@ -123,6 +123,13 @@ class MainActivity : FragmentActivity() {
         if (hasFocus && locked.value && !authInProgress) promptUnlock()
     }
 
+    override fun onResume() {
+        super.onResume()
+        // SPEC §3: SMS mode is re-evaluated on every resume (role grant / revoke, READ_SMS changes).
+        val container = (application as SpendVaultApp).container
+        container.smsRoleManager.refresh { _, _ -> container.startMessagingSync() }
+    }
+
     override fun onStart() {
         super.onStart()
         if (!settingsStore.isAppLockEnabled()) return
