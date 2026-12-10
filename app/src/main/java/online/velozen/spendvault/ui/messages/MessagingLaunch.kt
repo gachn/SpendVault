@@ -1,11 +1,14 @@
 package online.velozen.spendvault.ui.messages
 
 /**
- * What an incoming Activity intent asks the messaging UI to open: a thread (notification tap)
- * or the composer (`sms:` / `smsto:` SENDTO / SEND intents, SPEC MSG-2). Pure parsing.
+ * What an incoming Activity intent asks the UI to open: a thread (message notification tap), an
+ * OTP in the vault (OTP notification), a transaction (transaction notification) or the composer
+ * (`sms:` / `smsto:` SENDTO / SEND intents, SPEC MSG-2). Pure parsing.
  */
 sealed interface MessagingLaunch {
     data class OpenThread(val threadId: Long) : MessagingLaunch
+    data class OpenOtp(val otpId: Long) : MessagingLaunch
+    data class OpenTransaction(val transactionId: Long) : MessagingLaunch
     data class Compose(val addresses: List<String>, val body: String) : MessagingLaunch
 
     companion object {
@@ -15,8 +18,19 @@ sealed interface MessagingLaunch {
          * @param data the intent data URI as a string, e.g. `smsto:+9198…?body=hi`.
          * @param threadId the notification extra, or null.
          * @param bodyExtra `sms_body` / EXTRA_TEXT.
+         * @param otpId OTP notification extra ([online.velozen.spendvault.otp.OtpNotifier.EXTRA_OPEN_OTP_ID]).
+         * @param transactionId transaction notification extra.
          */
-        fun from(action: String?, data: String?, threadId: Long?, bodyExtra: String?): MessagingLaunch? {
+        fun from(
+            action: String?,
+            data: String?,
+            threadId: Long?,
+            bodyExtra: String?,
+            otpId: Long? = null,
+            transactionId: Long? = null,
+        ): MessagingLaunch? {
+            if (otpId != null && otpId > 0) return OpenOtp(otpId)
+            if (transactionId != null && transactionId > 0) return OpenTransaction(transactionId)
             if (threadId != null) return OpenThread(threadId)
             if (action != "android.intent.action.SENDTO" && action != "android.intent.action.SEND" &&
                 action != "android.intent.action.VIEW"

@@ -165,7 +165,13 @@ fun ConversationScreen(
                             bubble = item,
                             smart = if (item.outgoing) null else smart[item.message.id],
                             onOpenTransaction = onOpenTransaction,
-                            onClick = { if (item.message.status == MessageStatus.FAILED) vm.retry(item.message) },
+                            onClick = {
+                                val linked = item.message.transactionId
+                                when {
+                                    item.message.status == MessageStatus.FAILED -> vm.retry(item.message)
+                                    linked != null -> onOpenTransaction(linked)
+                                }
+                            },
                             onLongClick = { sheetFor = item },
                         )
                     }

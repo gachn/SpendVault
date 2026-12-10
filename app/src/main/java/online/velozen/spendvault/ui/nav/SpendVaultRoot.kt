@@ -65,6 +65,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.activity.compose.BackHandler
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import online.velozen.spendvault.ui.messages.MessagingLaunch
@@ -123,7 +124,8 @@ import online.velozen.spendvault.ui.screens.MerchantsScreen
 import online.velozen.spendvault.ui.screens.PatternsScreen
 import online.velozen.spendvault.ui.screens.SendersScreen
 import online.velozen.spendvault.ui.screens.OnboardingScreen
-import online.velozen.spendvault.ui.screens.OnboardingFlowScreen
+import online.velozen.spendvault.ui.screens.OnboardingV2Flow
+import online.velozen.spendvault.ui.screens.WhatsNewScreen
 import online.velozen.spendvault.ui.screens.ReviewScreen
 import online.velozen.spendvault.ui.screens.SettingsScreen
 import online.velozen.spendvault.ui.screens.SubscriptionsScreen
@@ -189,8 +191,6 @@ private const val ARG_TXN_ID         = "txnId"
 @Composable
 fun SpendVaultRoot(
     container: AppContainer,
-    initialTxnId: Long? = null,
-    onTxnIdConsumed: () -> Unit = {},
     messagingLaunch: MessagingLaunch? = null,
     onMessagingLaunchConsumed: () -> Unit = {},
 ) {
@@ -455,13 +455,7 @@ fun SpendVaultRoot(
         )
     }
 
-    LaunchedEffect(initialTxnId) {
-        initialTxnId ?: return@LaunchedEffect
-        selected = container.transactionRepository.getById(initialTxnId)
-        onTxnIdConsumed()
-    }
-
-    PermissionGate {
+    PermissionGate(factory) {
         Box(modifier = Modifier.fillMaxSize()) {
             CompositionLocalProvider(LocalPrimaryCurrency provides primaryCurrency) {
                 MainScaffold(
@@ -555,7 +549,7 @@ fun SpendVaultRoot(
 
 @OptIn(ExperimentalPermissionsApi::class)
 @Composable
-private fun PermissionGate(content: @Composable () -> Unit) {
+private fun PermissionGate(factory: SpendVaultViewModelFactory, content: @Composable () -> Unit) {
     val context = LocalContext.current
     val container = (context.applicationContext as SpendVaultApp).container
     val hasCompletedOnboarding by container.settingsStore.onboarding.collectAsState()
@@ -575,7 +569,8 @@ private fun PermissionGate(content: @Composable () -> Unit) {
         .firstOrNull { it.permission == Manifest.permission.POST_NOTIFICATIONS }
         ?.status?.isGranted ?: true
     var requested by rememberSaveable { mutableStateOf(false) }
-    var showPermissionOnboarding by rememberSaveable { mutableStateOf(false) }
+    var showPrivacy by rememberSaveable { mutableStateOf(false) }
+    val onboarded = hasCompletedOnboarding.hasCompletedOnboarding && hasCompletedOnboarding.v2IntroSeen
 
     LaunchedEffect(smsGranted) {
         if (smsGranted) {
@@ -584,37 +579,22 @@ private fun PermissionGate(content: @Composable () -> Unit) {
         }
     }
     LaunchedEffect(smsGranted, notifGranted) {
-        if (smsGranted && !notifGranted) permState.launchMultiplePermissionRequest()
+        // The v2 setup step asks for notifications itself; only re-ask once onboarding is done.
+        if (onboarded && smsGranted && !notifGranted) permState.launchMultiplePermissionRequest()
     }
 
     when {
-        !hasCompletedOnboarding.hasCompletedOnboarding -> {
-            OnboardingFlowScreen(
-                onGrantPermissions = {
-                    showPermissionOnboarding = true
-                },
-                onComplete = { currencyCode ->
-                    container.settingsStore.setPrimaryCurrency(currencyCode)
-                    container.settingsStore.setOnboardingCompleted(true)
-                }
-            )
+        showPrivacy -> {
+            BackHandler { showPrivacy = false }
+            PrivacyDataScreen(viewModel<SettingsViewModel>(factory = factory), onBack = { showPrivacy = false })
         }
-        showPermissionOnboarding -> {
-            val permanentlyDenied = requested && !permState.shouldShowRationale
-            OnboardingScreen(
-                permanentlyDenied = permanentlyDenied,
-                onGrant = {
-                    if (permanentlyDenied) {
-                        context.startActivity(
-                            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
-                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                        )
-                    } else {
-                        requested = true
-                        permState.launchMultiplePermissionRequest()
-                    }
-                },
-            )
+        // Fresh install: 2.0 intro → default-SMS-app setup (Companion mode if declined).
+        !hasCompletedOnboarding.hasCompletedOnboarding -> {
+            OnboardingV2Flow(container, onOpenPrivacy = { showPrivacy = true })
+        }
+        // 1.x upgrade: short what's-new + default-app prompt, not the full onboarding.
+        !hasCompletedOnboarding.v2IntroSeen -> {
+            WhatsNewScreen(container, onOpenPrivacy = { showPrivacy = true })
         }
         smsGranted -> {
             content()
@@ -655,9 +635,11 @@ private fun MainScaffold(
     val nav = rememberNavController()
 
     // Notification tap / sms: intent → thread or compose screen.
+    // OTP notification tap: id handed to the vault, which opens that OTP's detail sheet.
+    var pendingOtpId by remember { mutableStateOf<Long?>(null) }
     LaunchedEffect(messagingLaunch) {
         val launch = messagingLaunch ?: return@LaunchedEffect
-        nav.openMessagingLaunch(launch)
+        nav.openMessagingLaunch(launch, onOpenOtp = { pendingOtpId = it })
         onMessagingLaunchConsumed()
     }
     val backStack by nav.currentBackStackEntryAsState()
@@ -785,6 +767,8 @@ private fun MainScaffold(
                 nav = nav,
                 container = container,
                 onOpenSettings = { nav.navigate(ROUTE_SETTINGS) { launchSingleTop = true } },
+                pendingOtpId = { pendingOtpId },
+                onPendingOtpConsumed = { pendingOtpId = null },
             )
             composable(Dest.Home.route) {
                 DashboardScreen(
@@ -884,8 +868,7 @@ private fun MainScaffold(
                 SettingsHomeScreen(
                     vm = viewModel<SettingsViewModel>(factory = factory),
                     onBack = { nav.popBackStack() },
-                    // OTP settings screen is owned by P0-c; until it lands this opens the OTPs tab.
-                    onOpenOtpSettings = { navigateToTab(nav, Dest.Otps) },
+                    onOpenOtpSettings = { nav.navigate(MessagingRoutes.OTP_SETTINGS) { launchSingleTop = true } },
                     onOpenSpamFilter = { nav.navigate(MessagingRoutes.SPAM) { launchSingleTop = true } },
                     onOpenCategories = { nav.navigate(ROUTE_CATEGORIES) { launchSingleTop = true } },
                     onOpenSection = { sub -> nav.navigate("$ROUTE_SETTINGS_SUB/${sub.route}") { launchSingleTop = true } },

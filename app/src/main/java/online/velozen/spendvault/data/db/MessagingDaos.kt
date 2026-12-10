@@ -168,6 +168,8 @@ data class ConversationWithTxn(
     val txnAmountMinor: Long?,
     val txnDirection: String?,
     val txnCurrency: String?,
+    /** Id of that transaction (inbox chip opens Transaction Detail). */
+    val txnId: Long? = null,
 )
 
 @Dao
@@ -234,7 +236,8 @@ interface ConversationDao {
 
     /** Every conversation (inbox, archived, blocked) with the newest message's transaction. */
     @Query(
-        "SELECT c.*, t.amountMinor AS txnAmountMinor, t.direction AS txnDirection, t.currency AS txnCurrency " +
+        "SELECT c.*, t.amountMinor AS txnAmountMinor, t.direction AS txnDirection, t.currency AS txnCurrency, " +
+            "t.id AS txnId " +
             "FROM conversations c LEFT JOIN transactions t ON t.id = (SELECT m.transactionId FROM messages m " +
             "WHERE m.threadId = c.threadId ORDER BY m.timestamp DESC, m.id DESC LIMIT 1) " +
             "ORDER BY c.isPinned DESC, c.lastMessageAt DESC",

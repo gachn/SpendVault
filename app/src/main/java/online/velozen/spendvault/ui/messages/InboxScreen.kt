@@ -59,6 +59,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -91,6 +92,7 @@ fun InboxScreen(
     onSpamBlocked: () -> Unit,
     onSettings: () -> Unit,
     onMakeDefault: () -> Unit,
+    onOpenTransaction: ((Long) -> Unit)? = null,
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
@@ -126,6 +128,7 @@ fun InboxScreen(
         },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
+            ImportProgressBanner()
             if (!isDefaultSmsApp) CompanionBanner(onMakeDefault)
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
@@ -154,6 +157,7 @@ fun InboxScreen(
                 emptyText = if (state.selectedTab == InboxTab.ALL) "No conversations yet" else "Nothing in ${state.selectedTab.label}",
                 vm = vm,
                 onOpenThread = onOpenThread,
+                onOpenTransaction = onOpenTransaction,
             )
         }
     }
@@ -232,6 +236,51 @@ internal fun BackBar(title: String, onBack: () -> Unit, actions: @Composable () 
     )
 }
 
+/**
+ * First-launch Telephony import (SPEC §5.1): shows "Importing messages… done / total" while the
+ * full [TelephonySyncWorker] runs, so an empty-looking inbox is explained. Hidden otherwise.
+ */
+@Composable
+private fun ImportProgressBanner() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val infos by remember(context) {
+        androidx.work.WorkManager.getInstance(context)
+            .getWorkInfosForUniqueWorkFlow(online.velozen.spendvault.sms.sync.TelephonySyncWorker.FULL_WORK)
+    }.collectAsState(initial = emptyList())
+    val running = infos.firstOrNull { it.state == androidx.work.WorkInfo.State.RUNNING } ?: return
+    val done = running.progress.getInt(online.velozen.spendvault.sms.sync.TelephonySyncWorker.KEY_DONE, 0)
+    val total = running.progress.getInt(online.velozen.spendvault.sms.sync.TelephonySyncWorker.KEY_TOTAL, 0)
+    Column(
+        modifier = Modifier
+            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .fillMaxWidth()
+            .clip(LL2.RadiusCard)
+            .background(LL2.Surface1)
+            .padding(12.dp),
+    ) {
+        Text(
+            if (total > 0) "Importing your messages… $done of $total" else "Importing your messages…",
+            color = LL2.TextMuted,
+            fontSize = 13.sp,
+        )
+        Spacer(Modifier.size(8.dp))
+        if (total > 0) {
+            androidx.compose.material3.LinearProgressIndicator(
+                progress = { (done.toFloat() / total).coerceIn(0f, 1f) },
+                modifier = Modifier.fillMaxWidth(),
+                color = LL2.Primary,
+                trackColor = LL2.Surface2,
+            )
+        } else {
+            androidx.compose.material3.LinearProgressIndicator(
+                modifier = Modifier.fillMaxWidth(),
+                color = LL2.Primary,
+                trackColor = LL2.Surface2,
+            )
+        }
+    }
+}
+
 @Composable
 private fun CompanionBanner(onMakeDefault: () -> Unit) {
     Row(
@@ -261,6 +310,7 @@ private fun ConversationList(
     emptyText: String,
     vm: InboxViewModel,
     onOpenThread: (Long) -> Unit,
+    onOpenTransaction: ((Long) -> Unit)? = null,
 ) {
     var sheetFor by remember { mutableStateOf<ConversationRow?>(null) }
     if (loaded && rows.isEmpty()) {
@@ -274,7 +324,12 @@ private fun ConversationList(
     } else {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 88.dp)) {
             items(rows, key = { it.threadId }) { row ->
-                ConversationRowItem(row, onClick = { onOpenThread(row.threadId) }, onLongClick = { sheetFor = row })
+                ConversationRowItem(
+                    row,
+                    onClick = { onOpenThread(row.threadId) },
+                    onLongClick = { sheetFor = row },
+                    onOpenTransaction = onOpenTransaction,
+                )
             }
         }
     }
@@ -341,6 +396,7 @@ internal fun ConversationRowItem(
     row: ConversationRow,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
+    onOpenTransaction: ((Long) -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val unread = row.unreadCount > 0
@@ -379,7 +435,11 @@ internal fun ConversationRowItem(
                     modifier = Modifier.weight(1f),
                 )
                 if (row.txnAmountMinor != null) {
-                    InboxTxnChip(row.txnAmountMinor, row.txnDirection, row.txnCurrency, row.snippet, Modifier.padding(start = 6.dp))
+                    InboxTxnChip(
+                        row.txnAmountMinor, row.txnDirection, row.txnCurrency, row.snippet,
+                        Modifier.padding(start = 6.dp),
+                        onClick = row.txnId?.let { id -> onOpenTransaction?.let { open -> { open(id) } } },
+                    )
                 }
                 if (unread) {
                     Box(

@@ -94,4 +94,11 @@ class MessagingUiLogicTest {
         val adapter = InboxClassifierAdapter(rules = { emptyList() }, isContact = { true })
         assertEquals(MessageCategory.PERSONAL, adapter.classify("+919876543210", "dinner at 8?"))
     }
+
+    @Test fun launch_notificationDeepLinks_otpThenTransactionThenThread() {
+        assertEquals(MessagingLaunch.OpenOtp(5), MessagingLaunch.from(null, null, 7, null, otpId = 5, transactionId = 9))
+        assertEquals(MessagingLaunch.OpenTransaction(9), MessagingLaunch.from(null, null, 7, null, otpId = null, transactionId = 9))
+        assertEquals(MessagingLaunch.OpenThread(7), MessagingLaunch.from(null, null, 7, null, otpId = -1, transactionId = 0))
+        assertNull(MessagingLaunch.from(null, null, null, null, otpId = 0, transactionId = -1))
+    }
 }

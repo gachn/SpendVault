@@ -18,17 +18,21 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
+import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavType
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import online.velozen.spendvault.di.AppContainer
+import online.velozen.spendvault.ui.otp.OtpVaultRoute
 import online.velozen.spendvault.ui.txn.TransactionDetailRoute
 
 /** Routes of the messaging screens (SPEC §6 screens 4–10). */
 object MessagingRoutes {
     const val INBOX = "messages"
     const val OTPS = "otps"
+    /** OTP settings opened from Settings (SPEC §5.8): the vault route started on its settings page. */
+    const val OTP_SETTINGS = "msg/otp-settings"
     const val THREAD = "msg/thread/{threadId}?focus={focus}"
     /** Transaction Detail (SPEC FIN-3); finance screens can navigate here too via [transaction]. */
     const val TRANSACTION = "msg/txn/{txnId}"
@@ -48,10 +52,23 @@ object MessagingRoutes {
         route != null && (route == INBOX || route == OTPS || route.startsWith("msg/"))
 }
 
-/** Opens a notification tap or an `sms:` intent once the graph exists. */
-fun NavController.openMessagingLaunch(launch: MessagingLaunch) {
+/**
+ * Opens a notification tap or an `sms:` intent once the graph exists. [onOpenOtp] receives the OTP
+ * id after the OTPs tab is selected; the vault opens that OTP's detail sheet.
+ */
+fun NavController.openMessagingLaunch(launch: MessagingLaunch, onOpenOtp: (Long) -> Unit = {}) {
     when (launch) {
         is MessagingLaunch.OpenThread -> navigate(MessagingRoutes.thread(launch.threadId)) { launchSingleTop = true }
+        is MessagingLaunch.OpenOtp -> {
+            onOpenOtp(launch.otpId)
+            navigate(MessagingRoutes.OTPS) {
+                popUpTo(graph.findStartDestination().id) { saveState = true }
+                launchSingleTop = true
+                restoreState = true
+            }
+        }
+        is MessagingLaunch.OpenTransaction ->
+            navigate(MessagingRoutes.transaction(launch.transactionId)) { launchSingleTop = true }
         is MessagingLaunch.Compose -> navigate(MessagingRoutes.compose(launch.addresses, launch.body)) { launchSingleTop = true }
     }
 }
@@ -60,6 +77,8 @@ fun NavGraphBuilder.messagingGraph(
     nav: NavController,
     container: AppContainer,
     onOpenSettings: () -> Unit,
+    pendingOtpId: () -> Long? = { null },
+    onPendingOtpConsumed: () -> Unit = {},
 ) {
     composable(MessagingRoutes.INBOX) {
         val vm = viewModel<InboxViewModel>(key = "inbox", factory = MessagingViewModelFactory(container, folder = InboxFolder.INBOX))
@@ -81,10 +100,25 @@ fun NavGraphBuilder.messagingGraph(
             onSpamBlocked = { nav.navigate(MessagingRoutes.SPAM) },
             onSettings = onOpenSettings,
             onMakeDefault = { container.smsRoleManager.createRequestRoleIntent()?.let(roleLauncher::launch) },
+            onOpenTransaction = { nav.navigate(MessagingRoutes.transaction(it)) { launchSingleTop = true } },
         )
     }
     composable(MessagingRoutes.OTPS) {
-        Box(Modifier.fillMaxSize().statusBarsPadding()) { OtpPlaceholderScreen() }
+        Box(Modifier.fillMaxSize().statusBarsPadding()) {
+            OtpVaultRoute(
+                initialOtpId = pendingOtpId(),
+                onInitialOtpConsumed = onPendingOtpConsumed,
+                onOpenConversation = { threadId -> nav.navigate(MessagingRoutes.thread(threadId)) },
+            )
+        }
+    }
+    composable(MessagingRoutes.OTP_SETTINGS) {
+        Box(Modifier.fillMaxSize().statusBarsPadding()) {
+            OtpVaultRoute(
+                startInSettings = true,
+                onExit = { nav.popBackStack() },
+            )
+        }
     }
     composable(
         MessagingRoutes.THREAD,

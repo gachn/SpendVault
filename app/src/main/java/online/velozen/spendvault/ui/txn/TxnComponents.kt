@@ -82,6 +82,7 @@ fun InboxTxnChip(
     currency: String?,
     snippet: String?,
     modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
 ) {
     val outcome = TxnFormat.outcomeOf(snippet)
     val text = TxnFormat.shortText(amountMinor, currency, direction, outcome) ?: return
@@ -90,6 +91,7 @@ fun InboxTxnChip(
     Row(
         modifier = modifier
             .clip(LL2.RadiusChip)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .background(fg.copy(alpha = 0.12f))
             .padding(horizontal = 8.dp, vertical = 2.dp)
             .semantics { contentDescription = text },

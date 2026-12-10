@@ -66,6 +66,8 @@ fun OtpVaultRoute(
     initialOtpId: Long? = null,
     onInitialOtpConsumed: () -> Unit = {},
     onOpenConversation: ((threadId: Long) -> Unit)? = null,
+    startInSettings: Boolean = false,
+    onExit: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val container = remember { (context.applicationContext as SpendVaultApp).container }
@@ -75,9 +77,13 @@ fun OtpVaultRoute(
     SecureWindow(enabled = settings.blockScreenshots)
 
     BiometricGate(enabled = settings.requireBiometric, modifier = modifier) {
-        var page by rememberSaveable { mutableStateOf(OtpPage.Vault) }
+        var page by rememberSaveable { mutableStateOf(if (startInSettings) OtpPage.Settings else OtpPage.Vault) }
+        // Opened straight on settings (Settings → OTP settings): leaving settings leaves the route.
+        val leaveSettings = {
+            if (startInSettings && onExit != null) onExit() else page = OtpPage.Vault
+        }
         BackHandler(enabled = page != OtpPage.Vault) {
-            page = if (page == OtpPage.Disclosure) OtpPage.Settings else OtpPage.Vault
+            if (page == OtpPage.Disclosure) page = OtpPage.Settings else leaveSettings()
         }
         Box(Modifier.fillMaxSize().background(OtpColors.Bg)) {
             when (page) {
@@ -90,7 +96,7 @@ fun OtpVaultRoute(
                 )
                 OtpPage.Settings -> OtpSettingsScreen(
                     vm = vm,
-                    onBack = { page = OtpPage.Vault },
+                    onBack = leaveSettings,
                     onRequestNotificationAccess = { page = OtpPage.Disclosure },
                 )
                 OtpPage.Disclosure -> NotificationAccessDisclosure(
