@@ -1,5 +1,6 @@
 package online.velozen.spendvault.ai
 
+import online.velozen.spendvault.privacy.MaskedPayload
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -19,11 +20,15 @@ object OpenRouter {
     /** Public catalogue of every model OpenRouter fronts; used to autocomplete the model slug. */
     const val MODELS_URL = "https://openrouter.ai/api/v1/models"
 
-    /** Build the chat-completions request body for [model] with a single user [prompt]. */
-    fun buildRequestBody(model: String, prompt: String): String {
+    /**
+     * Build the chat-completions request body for [model] with a single user message. Takes only a
+     * [MaskedPayload] (PRIV-4): there is no overload for a raw String, so nothing unmasked can be
+     * put on the wire.
+     */
+    fun buildRequestBody(model: String, payload: MaskedPayload): String {
         val message = JSONObject()
             .put("role", "user")
-            .put("content", prompt)
+            .put("content", payload.text)
         return JSONObject()
             .put("model", model)
             .put("messages", JSONArray().put(message))

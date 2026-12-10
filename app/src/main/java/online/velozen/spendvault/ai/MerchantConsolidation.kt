@@ -1,5 +1,8 @@
 package online.velozen.spendvault.ai
 
+import online.velozen.spendvault.privacy.MaskedPayload
+import online.velozen.spendvault.privacy.OutboundPurpose
+import online.velozen.spendvault.privacy.OutboundSanitizer
 import org.json.JSONArray
 import org.json.JSONException
 
@@ -17,14 +20,19 @@ data class MerchantMergeGroup(
  */
 object MerchantConsolidation {
 
-    /** Build the consolidation prompt listing all [names]. */
-    fun buildPrompt(names: List<String>): String = buildString {
-        append("You are a merchant-name consolidation assistant for SpendLens, a personal expense app.\n")
-        append("Below is the list of distinct merchant names currently stored. Many are variants of the ")
-        append("same real brand (different casing, branch suffixes, payment-gateway prefixes, typos, etc.).\n\n")
-        append("Merchant names:\n")
-        names.forEach { append("- ").append(it).append('\n') }
-        append('\n')
+    /**
+     * Build the consolidation prompt listing all [names]. Names go in as data through
+     * [OutboundSanitizer] (PRIV-4): identifiers and digit runs inside a name are masked, and the
+     * client restores them in the reply so aliases still match the stored names exactly.
+     */
+    fun buildPrompt(names: List<String>): MaskedPayload = OutboundSanitizer.prompt(OutboundPurpose.AI_MERCHANT_CONSOLIDATION) {
+        instruction("You are a merchant-name consolidation assistant for SpendVault, a personal expense app.\n")
+        instruction("Below is the list of distinct merchant names currently stored. Many are variants of the ")
+        instruction("same real brand (different casing, branch suffixes, payment-gateway prefixes, typos, etc.).\n\n")
+        instruction("Merchant names:\n")
+        names.forEach { instruction("- ").data(it).instruction("\n") }
+        instruction("\n")
+        instruction(buildString {
         append("Group ONLY the names that clearly refer to the same real-world brand. For each group ")
         append("choose the cleanest canonical brand name (prefer an existing name from the list).\n")
         append("Do NOT merge names that might be different businesses. Ignore names that have no variants.\n\n")
@@ -34,6 +42,7 @@ object MerchantConsolidation {
         append("]\n")
         append("Each \"aliases\" entry MUST be one of the names exactly as listed above. Only include ")
         append("groups that have at least one alias different from the canonical name.")
+        })
     }
 
     /**

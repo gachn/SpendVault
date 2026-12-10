@@ -41,10 +41,16 @@ class SmsBodyCleanerTest {
 
     @Test
     fun buildPrompt_createsValidPrompt() {
-        val body = "ICICI Bank debited ₹500"
-        val prompt = SmsBodyCleaner.buildPrompt(body)
-        assert(prompt.contains(body))
-        assert(prompt.contains("clean"))
+        val body = "ICICI Bank: Acct XX4821 debited ₹500 on 05-Mar-24 to SWIGGY"
+        val sms = online.velozen.spendvault.privacy.OutboundSanitizer.maskSmsOrNull(
+            body, "AD-ICICIB", online.velozen.spendvault.privacy.OutboundCategory.FINANCIAL,
+        )!!
+        val prompt = SmsBodyCleaner.buildPrompt(sms).text
+        assert(prompt.contains(sms.text))
+        assert(!prompt.contains("4821"))
+        assert(prompt.contains("Clean"))
+        // The reply's placeholders are filled back in on the device.
+        assertEquals("Paid ₹500 to SWIGGY", SmsBodyCleaner.parseCleanedBody("Paid ₹{AMOUNT} to {MERCHANT}", sms))
     }
 
     @Test

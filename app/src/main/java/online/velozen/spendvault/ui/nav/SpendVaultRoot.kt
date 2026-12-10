@@ -251,7 +251,8 @@ fun SpendVaultRoot(
                                 val list = mutableListOf<DetectedPatternSingle>()
                                 for (i in 0 until array.length()) {
                                     val obj = array.getJSONObject(i)
-                                    val bodyRegex = obj.optString("bodyRegex")
+                                    // Regex is built on the device from the masked prompt (SPEC PRIV-3).
+                                    val bodyRegex = online.velozen.spendvault.ai.AiPatternTeacher.clipboardRegex(obj, i)
                                     if (bodyRegex.isNullOrBlank()) continue
                                     val cleanMerchant = obj.optString("cleanMerchant", obj.optString("merchant", "Unknown"))
                                     val name = obj.optString("name").takeIf { it.isNotBlank() } ?: "Pattern for $cleanMerchant"
@@ -277,7 +278,7 @@ fun SpendVaultRoot(
                                 }
                             } else if (extracted.startsWith("{")) {
                                 val obj = org.json.JSONObject(extracted)
-                                val bodyRegex = obj.optString("bodyRegex")
+                                val bodyRegex = online.velozen.spendvault.ai.AiPatternTeacher.clipboardRegex(obj, 0)
                                 if (!bodyRegex.isNullOrBlank()) {
                                     val cleanMerchant = obj.optString("cleanMerchant", obj.optString("merchant", "Unknown"))
                                     val name = obj.optString("name").takeIf { it.isNotBlank() } ?: "Pattern for $cleanMerchant"

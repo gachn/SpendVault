@@ -1,5 +1,9 @@
 package online.velozen.spendvault.ai
 
+import online.velozen.spendvault.privacy.MaskedPayload
+import online.velozen.spendvault.privacy.MaskedSms
+import online.velozen.spendvault.privacy.OutboundPurpose
+import online.velozen.spendvault.privacy.OutboundSanitizer
 import online.velozen.spendvault.data.db.PromotionalExclusionDao
 import online.velozen.spendvault.data.db.PromotionalExclusionEntity
 import online.velozen.spendvault.data.db.RawSmsDao
@@ -67,8 +71,12 @@ class PromotionalChecker(
         val budget = contextBudgetChars(model)
         var removed = 0
 
-        // Build batches that stay within the context budget.
-        val batches = buildBatches(matches.map { it.id to Pii.mask(it.body) }, budget)
+        // Build batches that stay within the context budget. Each body is category-checked and
+        // masked first (PRIV-2/6); one the guard refuses is never sent and stays unchecked.
+        val batches = buildBatches(
+            matches.mapNotNull { raw -> AiOutboundGate.mask(raw.sender, raw.body)?.let { raw.id to it } },
+            budget,
+        )
         val processedIds = mutableSetOf<Long>()
 
         for (batch in batches) {
@@ -116,14 +124,14 @@ class PromotionalChecker(
 
     private data class AiVerdict(val rawId: Long, val isTransactional: Boolean, val exclusionRegex: String?)
 
-    /** Split [items] (rawId, maskedBody) into batches that each fit within [budgetChars]. */
-    private fun buildBatches(items: List<Pair<Long, String>>, budgetChars: Int): List<List<Pair<Long, String>>> {
-        val batches = mutableListOf<List<Pair<Long, String>>>()
-        val current = mutableListOf<Pair<Long, String>>()
+    /** Split [items] (rawId, masked SMS) into batches that each fit within [budgetChars]. */
+    private fun buildBatches(items: List<Pair<Long, MaskedSms>>, budgetChars: Int): List<List<Pair<Long, MaskedSms>>> {
+        val batches = mutableListOf<List<Pair<Long, MaskedSms>>>()
+        val current = mutableListOf<Pair<Long, MaskedSms>>()
         var used = 0
 
         for (item in items) {
-            val cost = item.second.length + ENTRY_OVERHEAD
+            val cost = item.second.text.length + ENTRY_OVERHEAD
             if (current.isNotEmpty() && used + cost > budgetChars) {
                 batches += current.toList()
                 current.clear()
@@ -138,7 +146,7 @@ class PromotionalChecker(
     }
 
     private suspend fun queryAi(
-        batch: List<Pair<Long, String>>,
+        batch: List<Pair<Long, MaskedSms>>,
         apiKey: String,
         model: String,
     ): List<AiVerdict>? {
@@ -155,7 +163,7 @@ class PromotionalChecker(
 
     private fun parseBatchResponse(
         content: String,
-        batch: List<Pair<Long, String>>,
+        batch: List<Pair<Long, MaskedSms>>,
     ): List<AiVerdict>? {
         return try {
             val raw = content.trim()
@@ -181,19 +189,21 @@ class PromotionalChecker(
         }
     }
 
-    private fun buildBatchPrompt(batch: List<Pair<Long, String>>): String = buildString {
-        append("You are a financial SMS classifier for a personal-finance app.\n\n")
-        append("For each numbered SMS body below, decide:\n")
-        append("- TRANSACTION: money HAS already moved (debited or credited right now, past tense).\n")
-        append("- PROMOTIONAL: offers a loan, credit-limit increase, invites to apply, or similar marketing.\n\n")
-        batch.forEachIndexed { i, (_, body) ->
-            append("[${i + 1}] \"$body\"\n")
+    private fun buildBatchPrompt(batch: List<Pair<Long, MaskedSms>>): MaskedPayload =
+        OutboundSanitizer.prompt(OutboundPurpose.AI_PROMO_CHECK) {
+            instruction("You are a financial SMS classifier for a personal-finance app.\n\n")
+            instruction("Values in braces such as {AMOUNT} or {ACCT} are placeholders for details hidden on the device.\n")
+            instruction("For each numbered SMS body below, decide:\n")
+            instruction("- TRANSACTION: money HAS already moved (debited or credited right now, past tense).\n")
+            instruction("- PROMOTIONAL: offers a loan, credit-limit increase, invites to apply, or similar marketing.\n\n")
+            batch.forEachIndexed { i, (_, sms) ->
+                instruction("[${i + 1}] \"").sms(sms).instruction("\"\n")
+            }
+            instruction("\nRespond ONLY with a JSON array, same count and order, no markdown:\n")
+            instruction("[{\"idx\":1,\"isTransactional\":true}, {\"idx\":2,\"isTransactional\":false,\"exclusionRegex\":\"<java regex>\"}]\n\n")
+            instruction("For promotional items, exclusionRegex must match the core promotional phrase ")
+            instruction("(NOT the amount, account number or any placeholder) and be broad enough to catch variants.")
         }
-        append("\nRespond ONLY with a JSON array, same count and order, no markdown:\n")
-        append("[{\"idx\":1,\"isTransactional\":true}, {\"idx\":2,\"isTransactional\":false,\"exclusionRegex\":\"<java regex>\"}]\n\n")
-        append("For promotional items, exclusionRegex must match the core promotional phrase ")
-        append("(NOT the amount or account number) and be broad enough to catch variants.")
-    }
 
     companion object {
         // Phrases that appear in promotional/marketing SMS but not in real transaction alerts.

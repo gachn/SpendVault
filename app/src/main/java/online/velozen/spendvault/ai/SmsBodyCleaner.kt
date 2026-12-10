@@ -1,5 +1,9 @@
 package online.velozen.spendvault.ai
 
+import online.velozen.spendvault.privacy.MaskedPayload
+import online.velozen.spendvault.privacy.MaskedSms
+import online.velozen.spendvault.privacy.OutboundPurpose
+import online.velozen.spendvault.privacy.OutboundSanitizer
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -10,17 +14,23 @@ import org.json.JSONObject
  */
 object SmsBodyCleaner {
 
-    fun buildPrompt(body: String): String = buildString {
-        append("You are a SMS body cleaner for SpendLens, a personal expense app.\n")
-        append("Clean this bank SMS to make it more readable by:\n")
-        append("1. Remove bank name prefixes (e.g., 'ICICI Bank', 'HDFC', 'Axis')\n")
-        append("2. Remove account/card info like 'Acct XX1234' or 'Card ending XX12'\n")
-        append("3. Remove timestamps, URLs, and boilerplate (e.g., 'Ref: ABC123', 'For help visit...')\n")
-        append("4. Keep the essential transaction info: amount, type, merchant, balance\n")
-        append("5. Make it natural readable English\n\n")
-        append("SMS: \"$body\"\n\n")
-        append("Respond with ONLY the cleaned text, no markdown, no explanation, no quotes. ")
-        append("If you can't clean it, return the original SMS.")
+    /**
+     * Build the AI clean-up prompt for one masked financial SMS (PRIV-2). The model sees only
+     * placeholders such as {AMOUNT} and {MERCHANT}; pass its reply to [parseCleanedBody] with the
+     * same [sms] to fill the real values back in on the device.
+     */
+    fun buildPrompt(sms: MaskedSms): MaskedPayload = OutboundSanitizer.prompt(OutboundPurpose.AI_SMS_CLEAN) {
+        instruction("You are a SMS body cleaner for SpendVault, a personal expense app.\n")
+        instruction("Values in braces such as {AMOUNT}, {MERCHANT} or {BAL} are placeholders; keep any you use exactly as written.\n")
+        instruction("Clean this bank SMS to make it more readable by:\n")
+        instruction("1. Remove bank name prefixes (e.g., 'ICICI Bank', 'HDFC', 'Axis')\n")
+        instruction("2. Remove account or card info such as 'Acct {ACCT}' or 'Card ending {ACCT}'\n")
+        instruction("3. Remove timestamps, URLs, and boilerplate (e.g., 'Ref: {REF}', 'For help visit...')\n")
+        instruction("4. Keep the essential transaction info: amount, type, merchant, balance\n")
+        instruction("5. Make it natural readable English\n\n")
+        instruction("SMS: \"").sms(sms).instruction("\"\n\n")
+        instruction("Respond with ONLY the cleaned text, no markdown, no explanation, no quotes. ")
+        instruction("If you can't clean it, return the original SMS.")
     }
 
     /**
@@ -30,6 +40,9 @@ object SmsBodyCleaner {
     fun parseCleanedBody(text: String?): String? {
         return text?.trim()?.takeIf { it.isNotBlank() }
     }
+
+    /** Parse the reply to [buildPrompt] for [sms] and restore its real values locally. */
+    fun parseCleanedBody(text: String?, sms: MaskedSms): String? = parseCleanedBody(text)?.let(sms.unmasker::restore)
 
     /**
      * Common patterns to clean via regex before sending to AI (cheaper than API calls).

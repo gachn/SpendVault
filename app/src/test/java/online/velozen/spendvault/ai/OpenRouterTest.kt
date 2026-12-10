@@ -1,5 +1,7 @@
 package online.velozen.spendvault.ai
 
+import online.velozen.spendvault.privacy.OutboundPurpose
+import online.velozen.spendvault.privacy.OutboundSanitizer
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -9,8 +11,10 @@ import org.junit.Test
 /** Unit tests for [OpenRouter] request building and response parsing. */
 class OpenRouterTest {
 
+    private fun payload(text: String) = OutboundSanitizer.prompt(OutboundPurpose.AI_CATEGORIZE) { instruction(text) }
+
     @Test fun `request body carries model and a single user message`() {
-        val body = OpenRouter.buildRequestBody("deepseek/deepseek-chat-v3-0324:free", "hello world")
+        val body = OpenRouter.buildRequestBody("deepseek/deepseek-chat-v3-0324:free", payload("hello world"))
         val root = JSONObject(body)
         assertEquals("deepseek/deepseek-chat-v3-0324:free", root.getString("model"))
         val messages = root.getJSONArray("messages")
@@ -22,7 +26,7 @@ class OpenRouterTest {
 
     @Test fun `request body escapes quotes and newlines so it round-trips`() {
         val tricky = "line1 \"quoted\"\nline2 \\ tail"
-        val body = OpenRouter.buildRequestBody("m", tricky)
+        val body = OpenRouter.buildRequestBody("m", payload(tricky))
         val root = JSONObject(body)
         assertEquals(tricky, root.getJSONArray("messages").getJSONObject(0).getString("content"))
     }
