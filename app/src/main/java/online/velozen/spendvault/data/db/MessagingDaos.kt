@@ -97,9 +97,78 @@ interface MessageDao {
 
     @Query("SELECT COUNT(*) FROM messages")
     suspend fun count(): Int
+
+    // ---- P0-b messaging UI ----
+
+    /** Messages of a thread joined with the transaction they were parsed into (if any). */
+    @Query(
+        "SELECT m.*, t.amountMinor AS txnAmountMinor, t.direction AS txnDirection, t.currency AS txnCurrency " +
+            "FROM messages m LEFT JOIN transactions t ON t.id = m.transactionId " +
+            "WHERE m.threadId = :threadId ORDER BY m.timestamp ASC, m.id ASC",
+    )
+    fun observeThreadWithTxn(threadId: Long): Flow<List<MessageWithTxn>>
+
+    /** Latest incoming unread messages of a thread (oldest first) — notification MessagingStyle. */
+    @Query(
+        "SELECT * FROM (SELECT * FROM messages WHERE threadId = :threadId AND direction = 'IN' AND isRead = 0 " +
+            "ORDER BY timestamp DESC, id DESC LIMIT :limit) ORDER BY timestamp ASC, id ASC",
+    )
+    suspend fun unreadIncoming(threadId: Long, limit: Int): List<MessageEntity>
+
+    @Query(
+        "SELECT m.*, t.amountMinor AS txnAmountMinor, t.direction AS txnDirection, t.currency AS txnCurrency " +
+            "FROM messages m LEFT JOIN transactions t ON t.id = m.transactionId WHERE m.id = :id",
+    )
+    suspend fun getWithTxn(id: Long): MessageWithTxn?
+
+    /** Incoming messages not yet classified, oldest id first (category backfill). */
+    @Query("SELECT * FROM messages WHERE category IS NULL AND direction = 'IN' AND id > :afterId ORDER BY id ASC LIMIT :limit")
+    suspend fun unclassified(afterId: Long, limit: Int): List<MessageEntity>
+
+    @Query("UPDATE messages SET category = :category WHERE threadId = :threadId AND direction = 'IN'")
+    suspend fun updateThreadCategory(threadId: Long, category: String)
+
+    /** Marks the newest incoming message of a thread unread ("mark unread"). */
+    @Query(
+        "UPDATE messages SET isRead = 0 WHERE id = (SELECT id FROM messages WHERE threadId = :threadId " +
+            "AND direction = 'IN' ORDER BY timestamp DESC, id DESC LIMIT 1)",
+    )
+    suspend fun markLatestUnread(threadId: Long): Int
+
+    @Query("UPDATE messages SET isStarred = :starred WHERE id = :id")
+    suspend fun setStarred(id: Long, starred: Boolean)
+
+    @Query("DELETE FROM messages WHERE id = :id")
+    suspend fun deleteById(id: Long)
+
+    @Query("DELETE FROM messages WHERE threadId = :threadId")
+    suspend fun deleteThread(threadId: Long): Int
+
+    @Query("SELECT threadId FROM messages WHERE contentHash = :contentHash AND direction = 'IN' ORDER BY timestamp DESC LIMIT 1")
+    suspend fun threadIdForHash(contentHash: String): Long?
+
+    @Query("SELECT providerId FROM messages WHERE threadId = :threadId AND providerId IS NOT NULL")
+    suspend fun providerIdsOfThread(threadId: Long): List<Long>
 }
 
 data class OrphanKey(val id: Long, val dedupeKey: String)
+
+/** A message plus the amount of the transaction it was parsed into (SPEC TXN-2), when linked. */
+data class MessageWithTxn(
+    @androidx.room.Embedded val message: MessageEntity,
+    val txnAmountMinor: Long?,
+    /** "DEBIT" / "CREDIT" (TransactionEntity.direction). */
+    val txnDirection: String?,
+    val txnCurrency: String?,
+)
+
+/** A conversation plus the transaction linked to its newest message (inbox amount chip, TXN-3). */
+data class ConversationWithTxn(
+    @androidx.room.Embedded val conversation: ConversationEntity,
+    val txnAmountMinor: Long?,
+    val txnDirection: String?,
+    val txnCurrency: String?,
+)
 
 @Dao
 interface ConversationDao {
@@ -160,4 +229,47 @@ interface ConversationDao {
 
     @Query("UPDATE conversations SET isArchived = :archived WHERE threadId = :threadId")
     suspend fun setArchived(threadId: Long, archived: Boolean)
+
+    // ---- P0-b messaging UI ----
+
+    /** Every conversation (inbox, archived, blocked) with the newest message's transaction. */
+    @Query(
+        "SELECT c.*, t.amountMinor AS txnAmountMinor, t.direction AS txnDirection, t.currency AS txnCurrency " +
+            "FROM conversations c LEFT JOIN transactions t ON t.id = (SELECT m.transactionId FROM messages m " +
+            "WHERE m.threadId = c.threadId ORDER BY m.timestamp DESC, m.id DESC LIMIT 1) " +
+            "ORDER BY c.isPinned DESC, c.lastMessageAt DESC",
+    )
+    fun observeAllWithTxn(): Flow<List<ConversationWithTxn>>
+
+    @Query("SELECT * FROM conversations WHERE threadId = :threadId")
+    fun observe(threadId: Long): Flow<ConversationEntity?>
+
+    @Query("UPDATE conversations SET isBlocked = :blocked WHERE threadId = :threadId")
+    suspend fun setBlocked(threadId: Long, blocked: Boolean)
+
+    @Query("UPDATE conversations SET displayName = :name WHERE threadId = :threadId")
+    suspend fun setDisplayName(threadId: Long, name: String?)
+
+    /** Threads whose address looks like a phone number and that have no display name yet. */
+    @Query("SELECT * FROM conversations WHERE displayName IS NULL")
+    suspend fun withoutDisplayName(): List<ConversationEntity>
+
+    /** Thread category = category of its newest classified incoming message. */
+    @Query(
+        "UPDATE conversations SET category = (SELECT m.category FROM messages m WHERE m.threadId = :threadId " +
+            "AND m.direction = 'IN' AND m.category IS NOT NULL ORDER BY m.timestamp DESC, m.id DESC LIMIT 1) " +
+            "WHERE threadId = :threadId",
+    )
+    suspend fun refreshCategory(threadId: Long)
+
+    /** [refreshCategory] for every thread (after bulk backfill). */
+    @Query(
+        "UPDATE conversations SET category = (SELECT m.category FROM messages m " +
+            "WHERE m.threadId = conversations.threadId AND m.direction = 'IN' AND m.category IS NOT NULL " +
+            "ORDER BY m.timestamp DESC, m.id DESC LIMIT 1)",
+    )
+    suspend fun refreshAllCategories()
+
+    @Query("DELETE FROM conversations WHERE threadId = :threadId")
+    suspend fun delete(threadId: Long)
 }

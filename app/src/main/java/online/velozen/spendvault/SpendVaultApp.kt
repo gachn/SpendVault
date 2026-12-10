@@ -35,6 +35,7 @@ class SpendVaultApp : Application() {
         AppLog.i("SpendVaultApp starting version=${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
         container = AppContainer(this)
         createNotificationChannels()
+        runCatching { container.messageNotifier.createChannels() }
         online.velozen.spendvault.work.BillReminderWorker.schedule(this)
         online.velozen.spendvault.work.CardPaymentReminderWorker.schedule(this)
         online.velozen.spendvault.work.VelocityAlertWorker.schedule(this)

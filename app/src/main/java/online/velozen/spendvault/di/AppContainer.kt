@@ -192,8 +192,52 @@ class AppContainer(context: Context) {
      * Smart-inbox step of the incoming pipeline. HOOK POINT for the inbox/ package: replace NONE
      * with the InboxClassifier-backed [online.velozen.spendvault.messaging.InboxClassifierHook].
      */
-    val inboxClassifierHook: online.velozen.spendvault.messaging.InboxClassifierHook by lazy {
-        online.velozen.spendvault.messaging.InboxClassifierHook.NONE
+    val inboxClassifierHook: online.velozen.spendvault.messaging.InboxClassifierHook by lazy { inboxClassifierAdapter }
+
+    /** User sender rules ("Always show X in Offers", SPEC INB-4). */
+    val senderRuleStore by lazy { online.velozen.spendvault.messaging.SenderRuleStore(appContext) }
+
+    /** Phonebook lookups (names, isContact, compose picker). No-op without READ_CONTACTS. */
+    val contactResolver by lazy { online.velozen.spendvault.messaging.ContactResolver(appContext) }
+
+    /** InboxClassifier behind the classifier hook (SPEC §5.2). */
+    val inboxClassifierAdapter by lazy {
+        online.velozen.spendvault.messaging.InboxClassifierAdapter(
+            rules = senderRuleStore::current,
+            isContact = contactResolver::isContact,
+        )
+    }
+
+    /** Classifies imported / backfilled messages (category IS NULL) and resolves thread names. */
+    val categoryBackfill by lazy {
+        online.velozen.spendvault.messaging.CategoryBackfill(
+            repository = messageRepository,
+            classifier = inboxClassifierAdapter,
+            contactName = { contactResolver.lookup(it)?.name },
+        )
+    }
+
+    /** Message notifications: per-category channels, inline reply, mark read (SPEC MSG-8). */
+    val messageNotifier by lazy { online.velozen.spendvault.messaging.MessageNotifier(appContext, messageRepository) }
+
+    // ---- Messaging UI gateways (P0-b) ----
+
+    val conversationStore: online.velozen.spendvault.messaging.ConversationStore by lazy {
+        online.velozen.spendvault.messaging.RoomConversationStore(
+            repository = messageRepository,
+            providerWriter = telephonyProviderWriter,
+            roleManager = smsRoleManager,
+            senderRules = senderRuleStore,
+            notifier = messageNotifier,
+        )
+    }
+
+    val smsGateway: online.velozen.spendvault.messaging.SmsGateway by lazy {
+        online.velozen.spendvault.messaging.AndroidSmsGateway(appContext, smsSender, telephonyProviderWriter, smsRoleManager)
+    }
+
+    val contactsGateway: online.velozen.spendvault.messaging.ContactsGateway by lazy {
+        online.velozen.spendvault.messaging.AndroidContactsGateway(contactResolver)
     }
 
     /** SMS_DELIVER / SMS_RECEIVED → provider → messages → OTP → classifier → SmsProcessor. */
@@ -206,6 +250,7 @@ class AppContainer(context: Context) {
             enqueueFinance = { address, body, ts ->
                 online.velozen.spendvault.work.SmsSyncWorker.enqueueSingle(appContext, address, body, ts)
             },
+            notify = { message, otpHandled -> messageNotifier.notifyThread(message.threadId, otpHandled) },
         )
     }
 

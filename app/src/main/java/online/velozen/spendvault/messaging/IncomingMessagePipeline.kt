@@ -45,6 +45,11 @@ class IncomingMessagePipeline(
     private val classifierHook: () -> InboxClassifierHook,
     /** Hands the SMS to the 1.x finance pipeline (SmsProcessor via SmsSyncWorker). */
     private val enqueueFinance: (address: String, body: String, timestamp: Long) -> Unit,
+    /**
+     * Posts the message notification (P0-b, MessageNotifier). Called in Full mode only — in
+     * Companion mode the system SMS app notifies. [otpHandled] = the OTP hook stored an OTP.
+     */
+    private val notify: suspend (message: MessageEntity, otpHandled: Boolean) -> Unit = { _, _ -> },
 ) {
 
     /**
@@ -74,14 +79,21 @@ class IncomingMessagePipeline(
             )
         }.onFailure { AppLog.e("Pipeline: message insert failed", throwable = it) }.getOrNull()
 
-        if (stored != null) runHooks(stored)
+        if (stored != null) {
+            val otpHandled = runHooks(stored)
+            if (writeToProvider) {
+                runCatching { notify(stored, otpHandled) }
+                    .onFailure { AppLog.e("Pipeline: notification failed", throwable = it) }
+            }
+        }
 
         // Finance step keeps the 1.x timestamp semantics (PDU time) so raw_sms stays comparable.
         enqueueFinance(sms.address, sms.body, sms.sentAt.takeIf { it > 0 } ?: sms.receivedAt)
         return stored
     }
 
-    private suspend fun runHooks(stored: MessageEntity) {
+    /** Runs the OTP and classifier hooks; returns true when the OTP hook stored an OTP. */
+    private suspend fun runHooks(stored: MessageEntity): Boolean {
         val incoming = IncomingMessage(
             messageId = stored.id,
             threadId = stored.threadId,
@@ -98,6 +110,7 @@ class IncomingMessagePipeline(
         val category = runCatching { classifierHook().classify(incoming, otpDetected = otpId != null) }
             .onFailure { AppLog.e("Pipeline: classifier hook failed", throwable = it) }
             .getOrNull()
-        if (category != null) repository.updateCategory(stored.id, category)
+        if (category != null) repository.applyCategory(stored, category)
+        return otpId != null
     }
 }
