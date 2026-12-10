@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="otp_channel_name">One-time codes</string>
+    <string name="otp_channel_desc">Heads-up popup with a Copy button when an OTP arrives</string>
+    <string name="otp_copy_code">Copy code</string>
+    <string name="otp_copy">Copy</string>
+    <string name="otp_copied">Copied</string>
+    <string name="otp_copied_toast">OTP copied</string>
+    <string name="otp_listener_label">SpendVault OTP reader</string>
+</resources>
