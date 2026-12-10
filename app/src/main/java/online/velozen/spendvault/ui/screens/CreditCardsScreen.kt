@@ -1,5 +1,6 @@
 package online.velozen.spendvault.ui.screens
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -22,7 +23,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -62,7 +62,7 @@ fun CreditCardsScreen(
     onTransactionClick: (TransactionEntity) -> Unit = {},
     initialOpenKey: String? = null,
 ) {
-    val state by vm.state.collectAsState()
+    val state by vm.state.collectAsStateWithLifecycle()
     val currency = LocalPrimaryCurrency.current
     var openKey by remember(initialOpenKey) { mutableStateOf(initialOpenKey) }
     val open = openKey?.let { key -> state.cards.firstOrNull { it.accountKey == key } }
@@ -82,59 +82,64 @@ fun CreditCardsScreen(
         return
     }
 
-    val summary = CreditCardSummary.from(state.cards)
+    val summary = remember(state.cards) { CreditCardSummary.from(state.cards) }
 
-    LazyColumn(
-        Modifier.fillMaxSize().background(LL2.Bg),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = LL2.Text)
+    Column(Modifier.fillMaxSize().background(LL2.Bg)) {
+        // Header pinned above the list so it does not scroll away.
+        Row(
+            Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = LL2.Text)
+            }
+            Text(
+                "Credit cards",
+                fontFamily = JakartaSans,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 26.sp,
+                color = LL2.Text,
+            )
+        }
+
+        LazyColumn(
+            Modifier.fillMaxWidth().weight(1f),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            if (summary.tiles.isEmpty()) {
+                item { EmptyHint("No credit cards yet. They appear once a card SMS is parsed.") }
+                return@LazyColumn
+            }
+            item {
+                Column(
+                    Modifier.fillMaxWidth().clip(LL2.RadiusCard).background(LL2.Surface1).padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text("Total outstanding", color = LL2.TextMuted, fontSize = 13.sp)
+                    Text(
+                        Money.format(summary.totalOutstandingMinor, currency),
+                        fontFamily = JakartaSans,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 34.sp,
+                        color = if (summary.totalOutstandingMinor > 0) LL2.Warning else LL2.Credit,
+                    )
+                    val next = summary.nextDueDate?.let { " · Next due ${Dates.day(it)}" } ?: ""
+                    Text(
+                        "${summary.count} card${if (summary.count == 1) "" else "s"}$next",
+                        color = LL2.TextMuted,
+                        fontSize = 13.sp,
+                    )
                 }
-                Text(
-                    "Credit cards",
-                    fontFamily = JakartaSans,
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = 26.sp,
-                    color = LL2.Text,
-                )
             }
-        }
-        if (summary.tiles.isEmpty()) {
-            item { EmptyHint("No credit cards yet. They appear once a card SMS is parsed.") }
-            return@LazyColumn
-        }
-        item {
-            Column(
-                Modifier.fillMaxWidth().clip(LL2.RadiusCard).background(LL2.Surface1).padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Text("Total outstanding", color = LL2.TextMuted, fontSize = 13.sp)
-                Text(
-                    Money.format(summary.totalOutstandingMinor, currency),
-                    fontFamily = JakartaSans,
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = 34.sp,
-                    color = if (summary.totalOutstandingMinor > 0) LL2.Warning else LL2.Credit,
-                )
-                val next = summary.nextDueDate?.let { " · Next due ${Dates.day(it)}" } ?: ""
-                Text(
-                    "${summary.count} card${if (summary.count == 1) "" else "s"}$next",
-                    color = LL2.TextMuted,
-                    fontSize = 13.sp,
-                )
+            items(summary.tiles, key = { it.accountKey }) { tile ->
+                CreditCardTileView(tile, currency, Modifier.fillMaxWidth().height(196.dp)) { openKey = tile.accountKey }
             }
+            smartInsight(state.cards, currency)?.let { insight ->
+                item { SmartInsightModule(insight) }
+            }
+            item { Spacer(Modifier.height(24.dp)) }
         }
-        items(summary.tiles, key = { it.accountKey }) { tile ->
-            CreditCardTileView(tile, currency, Modifier.fillMaxWidth().height(196.dp)) { openKey = tile.accountKey }
-        }
-        smartInsight(state.cards, currency)?.let { insight ->
-            item { SmartInsightModule(insight) }
-        }
-        item { Spacer(Modifier.height(24.dp)) }
     }
 }
 

@@ -1,5 +1,6 @@
 package online.velozen.spendvault.ui.screens
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,7 +19,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,7 +39,7 @@ import online.velozen.spendvault.ui.viewmodel.CategorySpend
 
 @Composable
 fun CategoriesScreen(vm: CategoriesViewModel, onOpenBudgets: () -> Unit = {}) {
-    val state by vm.state.collectAsState()
+    val state by vm.state.collectAsStateWithLifecycle()
     var showCreate by remember { mutableStateOf(false) }
     val maxAmount = state.items.maxOfOrNull { it.amountMinor }?.takeIf { it > 0 } ?: 1L
 
@@ -72,7 +72,7 @@ fun CategoriesScreen(vm: CategoriesViewModel, onOpenBudgets: () -> Unit = {}) {
             }
         }
         item { SectionHeader("Spending by category") }
-        items(state.items) { item ->
+        items(state.items, key = { it.category.id }) { item ->
             CategoryRow(item, maxAmount, state.currency)
         }
         item { Spacer(Modifier.height(24.dp)) }

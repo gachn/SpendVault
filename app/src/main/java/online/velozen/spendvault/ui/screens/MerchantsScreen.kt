@@ -1,5 +1,6 @@
 package online.velozen.spendvault.ui.screens
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,7 +34,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,9 +54,9 @@ import online.velozen.spendvault.ui.viewmodel.MerchantsViewModel
  */
 @Composable
 fun MerchantsScreen(vm: MerchantsViewModel, onBack: () -> Unit) {
-    val state by vm.state.collectAsState()
-    val displayQuery by vm.displayQuery.collectAsState()
-    val consolidation by vm.consolidation.collectAsState()
+    val state by vm.state.collectAsStateWithLifecycle()
+    val displayQuery by vm.displayQuery.collectAsStateWithLifecycle()
+    val consolidation by vm.consolidation.collectAsStateWithLifecycle()
     val context = androidx.compose.ui.platform.LocalContext.current
 
     androidx.compose.runtime.LaunchedEffect(consolidation) {

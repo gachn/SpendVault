@@ -1,5 +1,6 @@
 package online.velozen.spendvault.ui.screens
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.content.Intent
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -39,7 +40,6 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -75,9 +75,9 @@ fun SettingsHomeScreen(
     onOpenPrivacyData: () -> Unit,
 ) {
     val context = LocalContext.current
-    val privacy by vm.privacy.collectAsState()
-    val security by vm.security.collectAsState()
-    val lastBackupAt by vm.lastBackupAt.collectAsState()
+    val privacy by vm.privacy.collectAsStateWithLifecycle()
+    val security by vm.security.collectAsStateWithLifecycle()
+    val lastBackupAt by vm.lastBackupAt.collectAsStateWithLifecycle()
     // Bumped after the role dialog returns so the "Default SMS app" value re-reads the role.
     val roleTick = remember { mutableIntStateOf(0) }
     val roleLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
@@ -85,93 +85,97 @@ fun SettingsHomeScreen(
     }
     val isDefault = remember(roleTick.intValue) { vm.isDefaultSmsApp() }
 
-    LazyColumn(
-        Modifier.fillMaxSize().background(LL2.Bg),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = LL2.Text)
+    Column(Modifier.fillMaxSize().background(LL2.Bg)) {
+        // Header pinned above the list so it does not scroll away.
+        Row(
+            Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = LL2.Text)
+            }
+            Text("Settings", fontFamily = JakartaSans, fontWeight = FontWeight.ExtraBold, fontSize = 26.sp, color = LL2.Text)
+        }
+
+        LazyColumn(
+            Modifier.fillMaxWidth().weight(1f),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            item { GroupHeader("General") }
+            item {
+                SettingsGroup {
+                    SettingsRow(
+                        Icons.Filled.Sms, "Default SMS app",
+                        value = { if (isDefault) Pill("Active", LL2.Credit, LL2.CreditBg) else ValueText("Set") },
+                        onClick = { vm.defaultSmsRoleIntent()?.let { roleLauncher.launch(it) } },
+                    )
+                    RowDivider()
+                    SettingsRow(Icons.Filled.Notifications, "Notifications", onClick = {
+                        val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        runCatching { context.startActivity(intent) }
+                    })
+                    RowDivider()
+                    SettingsRow(Icons.Filled.Password, "OTP settings", onClick = onOpenOtpSettings)
+                    RowDivider()
+                    SettingsRow(Icons.Filled.Report, "Spam filter", onClick = onOpenSpamFilter)
+                    RowDivider()
+                    SettingsRow(Icons.Filled.Category, "Categories", onClick = onOpenCategories)
                 }
-                Text("Settings", fontFamily = JakartaSans, fontWeight = FontWeight.ExtraBold, fontSize = 26.sp, color = LL2.Text)
             }
-        }
 
-        item { GroupHeader("General") }
-        item {
-            SettingsGroup {
-                SettingsRow(
-                    Icons.Filled.Sms, "Default SMS app",
-                    value = { if (isDefault) Pill("Active", LL2.Credit, LL2.CreditBg) else ValueText("Set") },
-                    onClick = { vm.defaultSmsRoleIntent()?.let { roleLauncher.launch(it) } },
-                )
-                RowDivider()
-                SettingsRow(Icons.Filled.Notifications, "Notifications", onClick = {
-                    val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                        .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    runCatching { context.startActivity(intent) }
-                })
-                RowDivider()
-                SettingsRow(Icons.Filled.Password, "OTP settings", onClick = onOpenOtpSettings)
-                RowDivider()
-                SettingsRow(Icons.Filled.Report, "Spam filter", onClick = onOpenSpamFilter)
-                RowDivider()
-                SettingsRow(Icons.Filled.Category, "Categories", onClick = onOpenCategories)
+            item { GroupHeader("Privacy & security") }
+            item {
+                SettingsGroup {
+                    SettingsRow(
+                        Icons.Filled.Lock, "App lock",
+                        value = { ValueText(if (security.appLockEnabled) "On" else "Off") },
+                        onClick = { onOpenSection(SettingsSubScreen.APP_LOCK) },
+                    )
+                    RowDivider()
+                    SettingsRow(
+                        Icons.Filled.AutoAwesome, "AI parsing",
+                        subtitle = if (privacy.aiParsingEnabled) "Masked text only" else "On-device patterns only",
+                        value = { ToggleSwitch(privacy.aiParsingEnabled, vm::setAiParsingEnabled) },
+                        onClick = { onOpenSection(SettingsSubScreen.AI) },
+                    )
+                    RowDivider()
+                    SettingsRow(
+                        Icons.Filled.Share, "Share message patterns",
+                        subtitle = "Templates only, never your values",
+                        value = { ToggleSwitch(privacy.sharePatternsEnabled, vm::setSharePatternsEnabled) },
+                        onClick = { vm.setSharePatternsEnabled(!privacy.sharePatternsEnabled) },
+                    )
+                    RowDivider()
+                    SettingsRow(Icons.Filled.Shield, "Privacy & data sharing", onClick = onOpenPrivacyData)
+                    RowDivider()
+                    SettingsRow(
+                        Icons.Filled.Backup, "Backup & export",
+                        value = { lastBackupAt?.let { ValueText(Dates.day(it)) } },
+                        onClick = { onOpenSection(SettingsSubScreen.BACKUP) },
+                    )
+                }
             }
-        }
 
-        item { GroupHeader("Privacy & security") }
-        item {
-            SettingsGroup {
-                SettingsRow(
-                    Icons.Filled.Lock, "App lock",
-                    value = { ValueText(if (security.appLockEnabled) "On" else "Off") },
-                    onClick = { onOpenSection(SettingsSubScreen.APP_LOCK) },
-                )
-                RowDivider()
-                SettingsRow(
-                    Icons.Filled.AutoAwesome, "AI parsing",
-                    subtitle = if (privacy.aiParsingEnabled) "Masked text only" else "On-device patterns only",
-                    value = { ToggleSwitch(privacy.aiParsingEnabled, vm::setAiParsingEnabled) },
-                    onClick = { onOpenSection(SettingsSubScreen.AI) },
-                )
-                RowDivider()
-                SettingsRow(
-                    Icons.Filled.Share, "Share message patterns",
-                    subtitle = "Templates only, never your values",
-                    value = { ToggleSwitch(privacy.sharePatternsEnabled, vm::setSharePatternsEnabled) },
-                    onClick = { vm.setSharePatternsEnabled(!privacy.sharePatternsEnabled) },
-                )
-                RowDivider()
-                SettingsRow(Icons.Filled.Shield, "Privacy & data sharing", onClick = onOpenPrivacyData)
-                RowDivider()
-                SettingsRow(
-                    Icons.Filled.Backup, "Backup & export",
-                    value = { lastBackupAt?.let { ValueText(Dates.day(it)) } },
-                    onClick = { onOpenSection(SettingsSubScreen.BACKUP) },
+            item {
+                SettingsGroup(Modifier.padding(top = 8.dp)) {
+                    SettingsRow(Icons.Filled.Tune, "More settings", subtitle = "Plan, appearance, currency, SMS filtering…", onClick = {
+                        onOpenSection(SettingsSubScreen.MORE)
+                    })
+                }
+            }
+
+            item {
+                Text(
+                    "SpendVault ${BuildConfig.VERSION_NAME}",
+                    color = LL2.TextMuted,
+                    fontSize = 12.sp,
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 )
             }
-        }
-
-        item {
-            SettingsGroup(Modifier.padding(top = 8.dp)) {
-                SettingsRow(Icons.Filled.Tune, "More settings", subtitle = "Plan, appearance, currency, SMS filtering…", onClick = {
-                    onOpenSection(SettingsSubScreen.MORE)
-                })
-            }
-        }
-
-        item {
-            Text(
-                "SpendVault ${BuildConfig.VERSION_NAME}",
-                color = LL2.TextMuted,
-                fontSize = 12.sp,
-                modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-            )
         }
     }
 }

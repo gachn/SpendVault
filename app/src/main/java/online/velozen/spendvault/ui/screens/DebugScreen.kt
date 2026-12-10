@@ -1,5 +1,6 @@
 package online.velozen.spendvault.ui.screens
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -26,7 +27,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,11 +49,11 @@ import online.velozen.spendvault.config.RemoteConfigManager
  */
 @Composable
 fun DebugScreen(vm: SettingsViewModel, onBack: () -> Unit = {}) {
-    val appearance by vm.appearance.collectAsState()
-    val ai by vm.aiPrefs.collectAsState()
-    val exportState by vm.exportState.collectAsState()
-    val counts by vm.debugCounts.collectAsState()
-    val stats by vm.processingStats.collectAsState()
+    val appearance by vm.appearance.collectAsStateWithLifecycle()
+    val ai by vm.aiPrefs.collectAsStateWithLifecycle()
+    val exportState by vm.exportState.collectAsStateWithLifecycle()
+    val counts by vm.debugCounts.collectAsStateWithLifecycle()
+    val stats by vm.processingStats.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var showClearDataDialog by remember { mutableStateOf(false) }
     var showResetOnboardingDialog by remember { mutableStateOf(false) }

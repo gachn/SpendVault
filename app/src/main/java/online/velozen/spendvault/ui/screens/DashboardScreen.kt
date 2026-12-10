@@ -1,5 +1,6 @@
 package online.velozen.spendvault.ui.screens
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -31,8 +32,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -100,255 +101,260 @@ fun DashboardScreen(
     onOpenInsights: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
 ) {
-    val state by vm.state.collectAsState()
-    val budgetState by budgetVm.state.collectAsState()
-    val accounts by accountsVm.state.collectAsState()
-    val bills by billsVm.state.collectAsState()
-    val recap by vm.recap.collectAsState()
+    val state by vm.state.collectAsStateWithLifecycle()
+    val budgetState by budgetVm.state.collectAsStateWithLifecycle()
+    val accounts by accountsVm.state.collectAsStateWithLifecycle()
+    val bills by billsVm.state.collectAsStateWithLifecycle()
+    val recap by vm.recap.collectAsStateWithLifecycle()
     val currency = LocalPrimaryCurrency.current
 
-    val banks = accounts.bankAccounts.filter { it.hasActivity || it.effectiveBalanceMinor != null }
-    val cardSummary = CreditCardSummary.from(accounts.cards)
-    val budgeted = budgetState.rows.filter { it.effectiveLimitMinor > 0 }
-        .sortedByDescending { it.spentMinor.toFloat() / it.effectiveLimitMinor }
-        .take(3)
+    // Derived lists are recomputed only when their source state changes, not on every recomposition.
+    val banks = remember(accounts.bankAccounts) {
+        accounts.bankAccounts.filter { it.hasActivity || it.effectiveBalanceMinor != null }
+    }
+    val cardSummary = remember(accounts.cards) { CreditCardSummary.from(accounts.cards) }
+    val budgeted = remember(budgetState.rows) {
+        budgetState.rows.filter { it.effectiveLimitMinor > 0 }
+            .sortedByDescending { it.spentMinor.toFloat() / it.effectiveLimitMinor }
+            .take(3)
+    }
+    val upcoming = remember(bills.items) { bills.items.filter { it.daysUntil in 0..14 }.take(3) }
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize().background(LL2.Bg).statusBarsPadding(),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
-    ) {
-        // Header
-        item {
-            Row(
-                Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    "Finance",
-                    fontFamily = JakartaSans,
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = 26.sp,
-                    color = LL2.Text,
-                    modifier = Modifier.weight(1f),
-                )
-                IconButton(onClick = onOpenInsights) {
-                    Icon(Icons.Filled.Insights, contentDescription = "Insights", tint = LL2.Text)
-                }
-                IconButton(onClick = onOpenSettings) {
-                    Icon(Icons.Filled.Settings, contentDescription = "Settings", tint = LL2.Text)
-                }
-            }
-        }
-
-        // SMS import / transaction-reading progress (shared with Messages)
-        item { online.velozen.spendvault.ui.components.SyncStatusBanner() }
-
-        // Month switcher
-        item {
-            val idx = state.monthOptions.indexOf(state.selectedMonth)
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                IconButton(
-                    onClick = { state.monthOptions.getOrNull(idx + 1)?.let(vm::setMonth) },
-                    enabled = idx >= 0 && idx + 1 < state.monthOptions.size,
-                ) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Previous month", tint = LL2.Text) }
-                Text(
-                    Dates.label(state.selectedMonth),
-                    color = LL2.Text,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 14.sp,
-                    modifier = Modifier.clip(RoundedCornerShape(50)).background(LL2.Surface1)
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                )
-                IconButton(
-                    onClick = { state.monthOptions.getOrNull(idx - 1)?.let(vm::setMonth) },
-                    enabled = idx > 0,
-                ) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Next month", tint = LL2.Text) }
-            }
-        }
-
-        // Net card: total + In (green) / Out (red)
-        item {
-            val net = state.incomeMinor - state.spendMinor
-            Column(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(LL2.RadiusCard)
-                    .background(LL2.Surface1).padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Text("Net this month", color = LL2.TextMuted, fontSize = 13.sp)
-                Text(
-                    signed(net, currency),
-                    fontFamily = JakartaSans,
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = 34.sp,
-                    color = if (net >= 0) LL2.Credit else LL2.Debit,
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                    Text("In ${Money.format(state.incomeMinor, currency)}", color = LL2.Credit, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Out ${Money.format(state.spendMinor, currency)}", color = LL2.Debit, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                }
-            }
-        }
-
-        // Bank accounts row
-        if (banks.isNotEmpty()) {
-            item { HomeSectionHeader("Bank accounts", "See all", onOpenAccounts) }
-            item {
-                LazyRow(
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    items(banks, key = { it.accountKey }) { acct -> BankTile(acct, currency) { onOpenAccount(acct.accountKey) } }
-                }
-            }
-        }
-
-        // Credit cards row
-        if (cardSummary.tiles.isNotEmpty()) {
-            item { HomeSectionHeader("Credit cards", "See all", onOpenCreditCards) }
-            item {
-                LazyRow(
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    items(cardSummary.tiles, key = { it.accountKey }) { tile ->
-                        CreditCardTileView(
-                            tile,
-                            currency,
-                            Modifier.width(168.dp).height(128.dp),
-                            compact = true,
-                        ) { onOpenCard(tile.accountKey) }
-                    }
-                }
-            }
-        }
-
-        // Quick links 3×2: Transactions, Accounts, Budgets, Bills, Goals, Cards (Cards replaces Review)
-        item {
-            val links = listOf(
-                Triple("Transactions", Icons.AutoMirrored.Filled.ReceiptLong, onViewAll),
-                Triple("Accounts", Icons.Filled.AccountBalance, onOpenAccounts),
-                Triple("Budgets", Icons.Filled.PieChart, onOpenBudgets),
-                Triple("Bills", Icons.Filled.Event, onOpenBills),
-                Triple("Goals", Icons.Filled.Savings, onOpenGoals),
-                Triple("Cards", Icons.Filled.CreditCard, onOpenCreditCards),
+    Column(Modifier.fillMaxSize().background(LL2.Bg).statusBarsPadding()) {
+        // Header: pinned above the list so it stays put while the content scrolls.
+        Row(
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                "Finance",
+                fontFamily = JakartaSans,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 26.sp,
+                color = LL2.Text,
+                modifier = Modifier.weight(1f),
             )
-            Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                links.chunked(3).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        row.forEach { (label, icon, onClick) ->
-                            Column(
-                                Modifier.weight(1f).height(60.dp).clip(LL2.RadiusChip).background(LL2.Surface1)
-                                    .clickable(onClick = onClick),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center,
+            IconButton(onClick = onOpenInsights) {
+                Icon(Icons.Filled.Insights, contentDescription = "Insights", tint = LL2.Text)
+            }
+            IconButton(onClick = onOpenSettings) {
+                Icon(Icons.Filled.Settings, contentDescription = "Settings", tint = LL2.Text)
+            }
+        }
+
+        LazyColumn(
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
+        ) {
+            // SMS import / transaction-reading progress (shared with Messages)
+            item { online.velozen.spendvault.ui.components.SyncStatusBanner() }
+
+            // Month switcher
+            item {
+                val idx = state.monthOptions.indexOf(state.selectedMonth)
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    IconButton(
+                        onClick = { state.monthOptions.getOrNull(idx + 1)?.let(vm::setMonth) },
+                        enabled = idx >= 0 && idx + 1 < state.monthOptions.size,
+                    ) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Previous month", tint = LL2.Text) }
+                    Text(
+                        Dates.label(state.selectedMonth),
+                        color = LL2.Text,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 14.sp,
+                        modifier = Modifier.clip(RoundedCornerShape(50)).background(LL2.Surface1)
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                    )
+                    IconButton(
+                        onClick = { state.monthOptions.getOrNull(idx - 1)?.let(vm::setMonth) },
+                        enabled = idx > 0,
+                    ) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Next month", tint = LL2.Text) }
+                }
+            }
+
+            // Net card: total + In (green) / Out (red)
+            item {
+                val net = state.incomeMinor - state.spendMinor
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(LL2.RadiusCard)
+                        .background(LL2.Surface1).padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text("Net this month", color = LL2.TextMuted, fontSize = 13.sp)
+                    Text(
+                        signed(net, currency),
+                        fontFamily = JakartaSans,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 34.sp,
+                        color = if (net >= 0) LL2.Credit else LL2.Debit,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                        Text("In ${Money.format(state.incomeMinor, currency)}", color = LL2.Credit, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Out ${Money.format(state.spendMinor, currency)}", color = LL2.Debit, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+
+            // Bank accounts row
+            if (banks.isNotEmpty()) {
+                item { HomeSectionHeader("Bank accounts", "See all", onOpenAccounts) }
+                item {
+                    LazyRow(
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        items(banks, key = { it.accountKey }) { acct -> BankTile(acct, currency) { onOpenAccount(acct.accountKey) } }
+                    }
+                }
+            }
+
+            // Credit cards row
+            if (cardSummary.tiles.isNotEmpty()) {
+                item { HomeSectionHeader("Credit cards", "See all", onOpenCreditCards) }
+                item {
+                    LazyRow(
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        items(cardSummary.tiles, key = { it.accountKey }) { tile ->
+                            CreditCardTileView(
+                                tile,
+                                currency,
+                                Modifier.width(168.dp).height(128.dp),
+                                compact = true,
+                            ) { onOpenCard(tile.accountKey) }
+                        }
+                    }
+                }
+            }
+
+            // Quick links 3×2: Transactions, Accounts, Budgets, Bills, Goals, Cards (Cards replaces Review)
+            item {
+                val links = listOf(
+                    Triple("Transactions", Icons.AutoMirrored.Filled.ReceiptLong, onViewAll),
+                    Triple("Accounts", Icons.Filled.AccountBalance, onOpenAccounts),
+                    Triple("Budgets", Icons.Filled.PieChart, onOpenBudgets),
+                    Triple("Bills", Icons.Filled.Event, onOpenBills),
+                    Triple("Goals", Icons.Filled.Savings, onOpenGoals),
+                    Triple("Cards", Icons.Filled.CreditCard, onOpenCreditCards),
+                )
+                Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    links.chunked(3).forEach { row ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            row.forEach { (label, icon, onClick) ->
+                                Column(
+                                    Modifier.weight(1f).height(60.dp).clip(LL2.RadiusChip).background(LL2.Surface1)
+                                        .clickable(onClick = onClick),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center,
+                                ) {
+                                    Icon(icon, contentDescription = null, tint = LL2.Primary, modifier = Modifier.size(20.dp))
+                                    Text(label, color = LL2.Text, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Upcoming bills
+            if (upcoming.isNotEmpty()) {
+                item { HomeSectionHeader("Upcoming bills", "Subscriptions", onOpenSubscriptions) }
+                item {
+                    Column(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(LL2.RadiusCard).background(LL2.Surface1)
+                            .clickable(onClick = onOpenBills),
+                    ) {
+                        upcoming.forEachIndexed { i, b ->
+                            if (i > 0) HorizontalDivider(color = LL2.Outline)
+                            Row(
+                                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Icon(icon, contentDescription = null, tint = LL2.Primary, modifier = Modifier.size(20.dp))
-                                Text(label, color = LL2.Text, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                                Column(Modifier.weight(1f)) {
+                                    Text(b.bill.counterparty, color = LL2.Text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                                    Text(
+                                        if (b.daysUntil == 0L) "Due today" else "Due ${b.dueLabel} · in ${b.daysUntil}d",
+                                        color = LL2.Warning,
+                                        fontSize = 12.sp,
+                                    )
+                                }
+                                Text("− " + Money.format(b.bill.typicalAmountMinor, currency), color = LL2.Debit, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }
                 }
             }
-        }
 
-        // Upcoming bills
-        val upcoming = bills.items.filter { it.daysUntil in 0..14 }.take(3)
-        if (upcoming.isNotEmpty()) {
-            item { HomeSectionHeader("Upcoming bills", "Subscriptions", onOpenSubscriptions) }
+            // Budget health
+            if (budgeted.isNotEmpty()) {
+                item { HomeSectionHeader("Budget health", "See all", onOpenBudgets) }
+                item {
+                    Column(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(LL2.RadiusCard).background(LL2.Surface1)
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        budgeted.forEach { row ->
+                            val pct = (row.spentMinor.toFloat() / row.effectiveLimitMinor).coerceAtLeast(0f)
+                            val color = when {
+                                pct >= 1f -> LL2.Debit
+                                pct >= 0.8f -> LL2.Warning
+                                else -> LL2.Primary
+                            }
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text("${row.category.icon} ${row.category.name}", color = LL2.Text, fontSize = 13.sp)
+                                    Text(
+                                        "${Money.format(row.spentMinor, currency)} / ${Money.format(row.effectiveLimitMinor, currency)}",
+                                        color = if (pct >= 0.8f) color else LL2.TextMuted,
+                                        fontSize = 12.sp,
+                                    )
+                                }
+                                Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(50)).background(LL2.Surface2)) {
+                                    Box(
+                                        Modifier.fillMaxWidth(pct.coerceAtMost(1f)).height(6.dp)
+                                            .clip(RoundedCornerShape(50)).background(color),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Recent transactions
+            item { HomeSectionHeader("Recent", "See all", onViewAll) }
+            if (state.recent.isEmpty()) {
+                item { Box(Modifier.padding(horizontal = 16.dp)) { EmptyHint("No transactions yet for ${state.monthLabel}.") } }
+            } else {
+                item {
+                    Column(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(LL2.RadiusCard).background(LL2.Surface1),
+                    ) {
+                        state.recent.take(5).forEachIndexed { i, txn ->
+                            if (i > 0) HorizontalDivider(color = LL2.Outline)
+                            TransactionRow(
+                                txn,
+                                state.categories,
+                                merchantEmojis = state.merchantEmojis,
+                                onClick = { onTransactionClick(txn) },
+                            )
+                        }
+                    }
+                }
+            }
+
+            // AI recap (kept from the previous dashboard; gated by AI availability inside the card)
             item {
-                Column(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(LL2.RadiusCard).background(LL2.Surface1)
-                        .clickable(onClick = onOpenBills),
-                ) {
-                    upcoming.forEachIndexed { i, b ->
-                        if (i > 0) HorizontalDivider(color = LL2.Outline)
-                        Row(
-                            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(Modifier.weight(1f)) {
-                                Text(b.bill.counterparty, color = LL2.Text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                                Text(
-                                    if (b.daysUntil == 0L) "Due today" else "Due ${b.dueLabel} · in ${b.daysUntil}d",
-                                    color = LL2.Warning,
-                                    fontSize = 12.sp,
-                                )
-                            }
-                            Text("− " + Money.format(b.bill.typicalAmountMinor, currency), color = LL2.Debit, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                        }
-                    }
+                Box(Modifier.padding(horizontal = 16.dp)) {
+                    SmartInsightCard(recap, onGenerateRecap = vm::generateRecap, state = state)
                 }
-            }
-        }
-
-        // Budget health
-        if (budgeted.isNotEmpty()) {
-            item { HomeSectionHeader("Budget health", "See all", onOpenBudgets) }
-            item {
-                Column(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(LL2.RadiusCard).background(LL2.Surface1)
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    budgeted.forEach { row ->
-                        val pct = (row.spentMinor.toFloat() / row.effectiveLimitMinor).coerceAtLeast(0f)
-                        val color = when {
-                            pct >= 1f -> LL2.Debit
-                            pct >= 0.8f -> LL2.Warning
-                            else -> LL2.Primary
-                        }
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("${row.category.icon} ${row.category.name}", color = LL2.Text, fontSize = 13.sp)
-                                Text(
-                                    "${Money.format(row.spentMinor, currency)} / ${Money.format(row.effectiveLimitMinor, currency)}",
-                                    color = if (pct >= 0.8f) color else LL2.TextMuted,
-                                    fontSize = 12.sp,
-                                )
-                            }
-                            Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(50)).background(LL2.Surface2)) {
-                                Box(
-                                    Modifier.fillMaxWidth(pct.coerceAtMost(1f)).height(6.dp)
-                                        .clip(RoundedCornerShape(50)).background(color),
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // Recent transactions
-        item { HomeSectionHeader("Recent", "See all", onViewAll) }
-        if (state.recent.isEmpty()) {
-            item { Box(Modifier.padding(horizontal = 16.dp)) { EmptyHint("No transactions yet for ${state.monthLabel}.") } }
-        } else {
-            item {
-                Column(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(LL2.RadiusCard).background(LL2.Surface1),
-                ) {
-                    state.recent.take(5).forEachIndexed { i, txn ->
-                        if (i > 0) HorizontalDivider(color = LL2.Outline)
-                        TransactionRow(
-                            txn,
-                            state.categories,
-                            merchantEmojis = state.merchantEmojis,
-                            onClick = { onTransactionClick(txn) },
-                        )
-                    }
-                }
-            }
-        }
-
-        // AI recap (kept from the previous dashboard; gated by AI availability inside the card)
-        item {
-            Box(Modifier.padding(horizontal = 16.dp)) {
-                SmartInsightCard(recap, onGenerateRecap = vm::generateRecap, state = state)
             }
         }
     }

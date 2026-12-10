@@ -1,5 +1,6 @@
 package online.velozen.spendvault.ui.screens
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,7 +18,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,7 +37,7 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun ReviewScreen(vm: ReviewViewModel, onTransactionClick: (TransactionEntity) -> Unit = {}) {
-    val state by vm.state.collectAsState()
+    val state by vm.state.collectAsStateWithLifecycle()
     var selectedIds by remember { mutableStateOf(emptySet<Long>()) }
     var teaching by remember { mutableStateOf(false) }
     val coroutineScope = rememberCoroutineScope()
@@ -85,7 +85,7 @@ fun ReviewScreen(vm: ReviewViewModel, onTransactionClick: (TransactionEntity) ->
         if (state.duplicates.isEmpty()) {
             item { EmptyHint("No duplicates flagged. ") }
         } else {
-            items(state.duplicates) { txn ->
+            items(state.duplicates, key = { it.id }) { txn ->
                 ElevatedSurfaceCard {
                     Column {
                         TransactionRow(txn, state.categories, onClick = { onTransactionClick(txn) })
@@ -131,7 +131,7 @@ fun ReviewScreen(vm: ReviewViewModel, onTransactionClick: (TransactionEntity) ->
         if (state.unparsed.isEmpty()) {
             item { EmptyHint("Every financial SMS was parsed. ") }
         } else {
-            items(state.unparsed) { raw ->
+            items(state.unparsed, key = { it.id }) { raw ->
                 ElevatedSurfaceCard {
                     Column {
                         Row(

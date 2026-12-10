@@ -1,5 +1,6 @@
 package online.velozen.spendvault.ui.screens
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -41,7 +42,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -84,7 +84,7 @@ fun AccountsScreen(
     /** Pre-opens one account's detail (deep link from a Finance-home tile). */
     initialOpenKey: String? = null,
 ) {
-    val state by vm.state.collectAsState()
+    val state by vm.state.collectAsStateWithLifecycle()
     var openKey by remember(initialOpenKey) { mutableStateOf(initialOpenKey) }
     var showEmpty by remember { mutableStateOf(false) }
     val open = openKey?.let { key ->
@@ -806,7 +806,7 @@ internal fun AccountDetail(
             EmptyHint("No transactions on this account in $monthLabel.")
         } else {
             LazyColumn(Modifier.fillMaxSize()) {
-                items(account.transactions) { txn ->
+                items(account.transactions, key = { it.id }) { txn ->
                     TransactionRow(txn, categories, onClick = { onTransactionClick(txn) })
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
                 }

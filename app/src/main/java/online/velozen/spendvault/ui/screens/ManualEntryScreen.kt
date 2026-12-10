@@ -1,5 +1,6 @@
 package online.velozen.spendvault.ui.screens
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -38,7 +39,6 @@ import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -74,11 +74,11 @@ fun ManualEntryScreen(
     editId: Long?,
     onClose: () -> Unit,
 ) {
-    val categories by vm.categories.collectAsState()
-    val accounts by vm.accounts.collectAsState()
-    val cardKeys by vm.cardKeys.collectAsState()
-    val merchantNames by vm.merchantNames.collectAsState()
-    val isPremium by vm.isPremium.collectAsState()
+    val categories by vm.categories.collectAsStateWithLifecycle()
+    val accounts by vm.accounts.collectAsStateWithLifecycle()
+    val cardKeys by vm.cardKeys.collectAsStateWithLifecycle()
+    val merchantNames by vm.merchantNames.collectAsStateWithLifecycle()
+    val isPremium by vm.isPremium.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
 
     var categorySuggestions by remember { mutableStateOf<List<CategorySuggestion>>(emptyList()) }

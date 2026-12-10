@@ -1,5 +1,6 @@
 package online.velozen.spendvault.ui.screens
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,7 +23,6 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,7 +39,7 @@ import online.velozen.spendvault.ui.viewmodel.BillsViewModel
 
 @Composable
 fun BillsScreen(vm: BillsViewModel) {
-    val state by vm.state.collectAsState()
+    val state by vm.state.collectAsStateWithLifecycle()
     // Refresh detection when the screen opens so newly-imported transactions surface bills.
     LaunchedEffect(Unit) { vm.rescan() }
 
@@ -61,7 +61,7 @@ fun BillsScreen(vm: BillsViewModel) {
             }
         } else {
             item { SectionHeader("Upcoming bills") }
-            items(state.items) { item ->
+            items(state.items, key = { it.bill.id }) { item ->
                 BillCard(
                     item = item,
                     currency = state.currency,

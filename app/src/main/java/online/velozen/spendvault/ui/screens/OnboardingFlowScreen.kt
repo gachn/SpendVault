@@ -564,7 +564,7 @@ private fun CurrencyPickerDialog(
                     modifier = Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    items(filteredCurrencies) { currency ->
+                    items(filteredCurrencies, key = { it.code }) { currency ->
                         CurrencyListItem(
                             currency = currency,
                             isSelected = currency.code == selectedCurrency,

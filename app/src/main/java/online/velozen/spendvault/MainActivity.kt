@@ -1,5 +1,6 @@
 package online.velozen.spendvault
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
@@ -25,7 +26,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -97,14 +97,14 @@ class MainActivity : FragmentActivity() {
         // itself throttled + capped, so opening the app spends at most one off-device call per minute.
         AiCategorizeWorker.enqueue(applicationContext)
         setContent {
-            val appearance by container.settingsStore.appearance.collectAsState()
+            val appearance by container.settingsStore.appearance.collectAsStateWithLifecycle()
             val darkTheme = when (appearance.themeMode) {
                 ThemeMode.SYSTEM -> isSystemInDarkTheme()
                 ThemeMode.LIGHT -> false
                 ThemeMode.DARK -> true
             }
-            val messagingLaunch by pendingMessaging.collectAsState()
-            val isLocked by locked.collectAsState()
+            val messagingLaunch by pendingMessaging.collectAsStateWithLifecycle()
+            val isLocked by locked.collectAsStateWithLifecycle()
             SpendVaultTheme(darkTheme = darkTheme, dynamicColor = appearance.dynamicColor) {
                 if (isLocked) {
                     LockScreen(onUnlock = ::promptUnlock)

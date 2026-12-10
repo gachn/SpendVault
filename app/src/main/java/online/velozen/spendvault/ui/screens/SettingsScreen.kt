@@ -1,5 +1,6 @@
 package online.velozen.spendvault.ui.screens
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.content.Intent
 import android.os.Build
 import android.provider.Settings
@@ -43,7 +44,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -88,15 +88,15 @@ fun SettingsScreen(
     sections: Set<SettingsSection> = SettingsSection.entries.toSet(),
     title: String = "Settings",
 ) {
-    val patterns by vm.patterns.collectAsState()
-    val appearance by vm.appearance.collectAsState()
-    val security by vm.security.collectAsState()
-    val smsFilter by vm.smsFilter.collectAsState()
-    val plan by vm.plan.collectAsState()
-    val ai by vm.aiPrefs.collectAsState()
-    val aiModels by vm.aiModels.collectAsState()
-    val backupState by vm.backupState.collectAsState()
-    val lastBackupAt by vm.lastBackupAt.collectAsState()
+    val patterns by vm.patterns.collectAsStateWithLifecycle()
+    val appearance by vm.appearance.collectAsStateWithLifecycle()
+    val security by vm.security.collectAsStateWithLifecycle()
+    val smsFilter by vm.smsFilter.collectAsStateWithLifecycle()
+    val plan by vm.plan.collectAsStateWithLifecycle()
+    val ai by vm.aiPrefs.collectAsStateWithLifecycle()
+    val aiModels by vm.aiModels.collectAsStateWithLifecycle()
+    val backupState by vm.backupState.collectAsStateWithLifecycle()
+    val lastBackupAt by vm.lastBackupAt.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val remoteConfig = RemoteConfigManager.getInstance()
 
@@ -515,9 +515,9 @@ fun SettingsScreen(
             item { SectionHeader("Currency") }
             item {
                 var showCurrencyDialog by remember { mutableStateOf(false) }
-                val resolvedCurrency by vm.resolvedPrimaryCurrency.collectAsState()
-                val currencyPrefs by vm.currencyPrefs.collectAsState()
-                val recomputeState by vm.recomputeState.collectAsState()
+                val resolvedCurrency by vm.resolvedPrimaryCurrency.collectAsStateWithLifecycle()
+                val currencyPrefs by vm.currencyPrefs.collectAsStateWithLifecycle()
+                val recomputeState by vm.recomputeState.collectAsStateWithLifecycle()
 
                 ElevatedSurfaceCard {
                     Row(

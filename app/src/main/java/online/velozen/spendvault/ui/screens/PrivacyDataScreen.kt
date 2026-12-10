@@ -1,5 +1,6 @@
 package online.velozen.spendvault.ui.screens
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -15,7 +16,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -37,66 +37,70 @@ import online.velozen.spendvault.ui.viewmodel.SettingsViewModel
  */
 @Composable
 fun PrivacyDataScreen(vm: SettingsViewModel, onBack: () -> Unit) {
-    val privacy by vm.privacy.collectAsState()
+    val privacy by vm.privacy.collectAsStateWithLifecycle()
     val example = remember { PrivacyExample.build() }
 
-    LazyColumn(
-        Modifier.fillMaxSize().background(LL2.Bg),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = LL2.Text)
-                }
-                Text(
-                    "Privacy & data sharing",
-                    fontFamily = JakartaSans,
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = 22.sp,
-                    color = LL2.Text,
+    Column(Modifier.fillMaxSize().background(LL2.Bg)) {
+        // Header pinned above the list so it does not scroll away.
+        Row(
+            Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = LL2.Text)
+            }
+            Text(
+                "Privacy & data sharing",
+                fontFamily = JakartaSans,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 22.sp,
+                color = LL2.Text,
+            )
+        }
+
+        LazyColumn(
+            Modifier.fillMaxWidth().weight(1f),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            item { GroupHeader("Stays on this device") }
+            item {
+                InfoCard(
+                    "Your messages, OTPs, contacts, amounts, balances and account numbers are stored only " +
+                        "in the encrypted database on this phone. Personal, OTP and promotional messages " +
+                        "are never sent anywhere.",
                 )
             }
-        }
 
-        item { GroupHeader("Stays on this device") }
-        item {
-            InfoCard(
-                "Your messages, OTPs, contacts, amounts, balances and account numbers are stored only " +
-                    "in the encrypted database on this phone. Personal, OTP and promotional messages " +
-                    "are never sent anywhere.",
-            )
-        }
+            item { GroupHeader("Can leave this device") }
+            item {
+                InfoCard(
+                    "AI parsing — ${onOff(privacy.aiParsingEnabled)}\n" +
+                        "Bank and card alerts the on-device patterns can't read are masked first: numbers, " +
+                        "account and reference IDs, names, UPI IDs and links are replaced by tokens. Values " +
+                        "are restored only on this phone.",
+                )
+            }
+            item {
+                InfoCard(
+                    "Share message patterns — ${onOff(privacy.sharePatternsEnabled)}\n" +
+                        "Learned patterns are uploaded as templates (sender + masked text + field names) so " +
+                        "other users' banks parse instantly. A template contains no amounts or IDs.",
+                )
+            }
+            item {
+                InfoCard(
+                    "Merchant names\nA cleaned merchant name (e.g. \"swiggy\") may be looked up to show its " +
+                        "brand name. Looked-up names are cached locally.",
+                )
+            }
 
-        item { GroupHeader("Can leave this device") }
-        item {
-            InfoCard(
-                "AI parsing — ${onOff(privacy.aiParsingEnabled)}\n" +
-                    "Bank and card alerts the on-device patterns can't read are masked first: numbers, " +
-                    "account and reference IDs, names, UPI IDs and links are replaced by tokens. Values " +
-                    "are restored only on this phone.",
-            )
-        }
-        item {
-            InfoCard(
-                "Share message patterns — ${onOff(privacy.sharePatternsEnabled)}\n" +
-                    "Learned patterns are uploaded as templates (sender + masked text + field names) so " +
-                    "other users' banks parse instantly. A template contains no amounts or IDs.",
-            )
-        }
-        item {
-            InfoCard(
-                "Merchant names\nA cleaned merchant name (e.g. \"swiggy\") may be looked up to show its " +
-                    "brand name. Looked-up names are cached locally.",
-            )
-        }
-
-        if (example != null) {
-            item { GroupHeader("Example") }
-            item { CodeCard("Bank SMS on your phone", example.original, LL2.Text) }
-            item { CodeCard("What AI parsing receives (${example.sender})", example.maskedText, LL2.Primary) }
-            item { CodeCard("What a shared pattern contains", example.patternJson, LL2.Otp) }
+            if (example != null) {
+                item { GroupHeader("Example") }
+                item { CodeCard("Bank SMS on your phone", example.original, LL2.Text) }
+                item { CodeCard("What AI parsing receives (${example.sender})", example.maskedText, LL2.Primary) }
+                item { CodeCard("What a shared pattern contains", example.patternJson, LL2.Otp) }
+            }
         }
     }
 }

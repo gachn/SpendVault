@@ -1,5 +1,6 @@
 package online.velozen.spendvault.ui.screens
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,7 +24,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,8 +39,8 @@ import java.util.Locale
 
 @Composable
 fun SendersScreen(vm: SenderClassificationsViewModel, onBack: () -> Unit) {
-    val state by vm.state.collectAsState()
-    val displayQuery by vm.displayQuery.collectAsState()
+    val state by vm.state.collectAsStateWithLifecycle()
+    val displayQuery by vm.displayQuery.collectAsStateWithLifecycle()
     val dateFmt = SimpleDateFormat("d MMM yyyy", Locale.getDefault())
 
     val financialCount = state.items.count { it.isFinancial }

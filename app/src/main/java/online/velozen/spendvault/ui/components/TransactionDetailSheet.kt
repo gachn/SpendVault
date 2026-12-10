@@ -1,5 +1,6 @@
 package online.velozen.spendvault.ui.components
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -84,9 +85,9 @@ fun TransactionDetailSheet(
     onDismiss: () -> Unit,
     onMerchantHistory: (String) -> Unit = {},
 ) {
-    val categories by vm.categories.collectAsState()
-    val merchantNames by vm.merchantNames.collectAsState()
-    val knownAccountKeys by vm.knownAccountKeys.collectAsState()
+    val categories by vm.categories.collectAsStateWithLifecycle()
+    val merchantNames by vm.merchantNames.collectAsStateWithLifecycle()
+    val knownAccountKeys by vm.knownAccountKeys.collectAsStateWithLifecycle()
     var current by remember(txn.id) { mutableStateOf(txn) }
     var smsBody by remember(txn.id) { mutableStateOf<String?>(null) }
     var showCreate by remember { mutableStateOf(false) }
@@ -95,7 +96,7 @@ fun TransactionDetailSheet(
     var showAccountPicker by remember { mutableStateOf(false) }
     var showCardPicker by remember { mutableStateOf(false) }
     var pendingScope by remember { mutableStateOf<PendingScopeEdit?>(null) }
-    val cardBills by vm.cards.collectAsState()
+    val cardBills by vm.cards.collectAsStateWithLifecycle()
     var matchingBill by remember(current.id) { mutableStateOf<CardBillEntity?>(null) }
     LaunchedEffect(current.id, current.cardPaymentKey, current.amountMinor) {
         matchingBill = vm.matchingUnpaidCardBill(current)
@@ -105,8 +106,8 @@ fun TransactionDetailSheet(
         .collectAsState(initial = emptyList<TransactionSplitEntity>())
     LaunchedEffect(txn.id) { smsBody = vm.smsBody(txn.rawSmsId) }
 
-    val senderMap by vm.senderMap.collectAsState()
-    val accountNames by vm.accountNames.collectAsState()
+    val senderMap by vm.senderMap.collectAsStateWithLifecycle()
+    val accountNames by vm.accountNames.collectAsStateWithLifecycle()
     val bankName = remember(current.accountKey, senderMap) {
         BankBranding.detectedBankName(senderMap[current.accountKey])
     }
@@ -117,7 +118,7 @@ fun TransactionDetailSheet(
             ?: current.accountKey
     }
 
-    val debugEnabled by vm.debugInfoEnabled.collectAsState()
+    val debugEnabled by vm.debugInfoEnabled.collectAsStateWithLifecycle()
     var aiDebug by remember(txn.id) { mutableStateOf<TransactionDetailViewModel.AiDebugInfo?>(null) }
     LaunchedEffect(current.id, current.categoryId, current.aiCategorizeAttempted, debugEnabled) {
         aiDebug = if (debugEnabled) vm.aiDebug(current) else null

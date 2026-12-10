@@ -1,5 +1,6 @@
 package online.velozen.spendvault.ui.nav
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.Manifest
 import android.content.Intent
 import android.net.Uri
@@ -51,7 +52,6 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -201,19 +201,19 @@ fun SpendVaultRoot(
     var detectedPatternBulk by remember { mutableStateOf<List<DetectedPatternSingle>?>(null) }
 
     // SMS import / parsing progress is shown by the shared SyncStatusBanner (Messages, Finance).
-    val processingProgress by container.smsProcessor.progress.collectAsState()
+    val processingProgress by container.smsProcessor.progress.collectAsStateWithLifecycle()
 
     // "AI is analysing…" banner: shown while auto-categorisation runs, unless the user turned it off.
-    val aiRunning by container.aiCategorizer.running.collectAsState()
-    val appearance by container.settingsStore.appearance.collectAsState()
+    val aiRunning by container.aiCategorizer.running.collectAsStateWithLifecycle()
+    val appearance by container.settingsStore.appearance.collectAsStateWithLifecycle()
     val showAiBanner = aiRunning && appearance.aiBannerEnabled
     val showSmsQueueSection = appearance.smsQueueSectionEnabled
 
     // Recomputed whenever the override is set/cleared OR auto-detect resolves differently (e.g.
     // once enough transactions exist to outvote an initial locale guess) so every screen's
     // "≈ converted amount" badge tracks the current primary currency without a restart.
-    val currencyPrefs by container.settingsStore.currency.collectAsState()
-    val detectedCurrency by container.settingsStore.detected.collectAsState()
+    val currencyPrefs by container.settingsStore.currency.collectAsStateWithLifecycle()
+    val detectedCurrency by container.settingsStore.detected.collectAsStateWithLifecycle()
     val primaryCurrency = currencyPrefs.primaryCurrencyOverride ?: detectedCurrency
 
     LaunchedEffect(processingProgress.isProcessing) {
@@ -227,7 +227,7 @@ fun SpendVaultRoot(
 
 
     val context = LocalContext.current
-    val hasCompletedOnboarding by container.settingsStore.onboarding.collectAsState()
+    val hasCompletedOnboarding by container.settingsStore.onboarding.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
 
     DisposableEffect(lifecycleOwner) {
@@ -454,7 +454,7 @@ fun SpendVaultRoot(
 private fun PermissionGate(factory: SpendVaultViewModelFactory, content: @Composable () -> Unit) {
     val context = LocalContext.current
     val container = (context.applicationContext as SpendVaultApp).container
-    val hasCompletedOnboarding by container.settingsStore.onboarding.collectAsState()
+    val hasCompletedOnboarding by container.settingsStore.onboarding.collectAsStateWithLifecycle()
     
     val required = buildList {
         add(Manifest.permission.READ_SMS)

@@ -1,5 +1,6 @@
 package online.velozen.spendvault.ui.screens
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -40,7 +41,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -63,9 +63,9 @@ import online.velozen.spendvault.ui.viewmodel.BudgetsViewModel
 
 @Composable
 fun BudgetsScreen(vm: BudgetsViewModel) {
-    val state by vm.state.collectAsState()
-    val predictState by vm.predictState.collectAsState()
-    val forecast by vm.budgetForecast.collectAsState()
+    val state by vm.state.collectAsStateWithLifecycle()
+    val predictState by vm.predictState.collectAsStateWithLifecycle()
+    val forecast by vm.budgetForecast.collectAsStateWithLifecycle()
     var editing by remember { mutableStateOf<BudgetRow?>(null) }
     var confirmPredict by remember { mutableStateOf(false) }
     val context = LocalContext.current
@@ -363,7 +363,7 @@ fun BudgetsScreen(vm: BudgetsViewModel) {
         }
 
         // ── Category budget cards ─────────────────────────────────────────────
-        items(state.rows) { row ->
+        items(state.rows, key = { it.category.id }) { row ->
             BudgetCategoryCard(row = row, currency = state.currency, onClick = { editing = row })
         }
 

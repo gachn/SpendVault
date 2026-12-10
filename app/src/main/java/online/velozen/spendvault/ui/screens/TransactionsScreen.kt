@@ -1,5 +1,6 @@
 package online.velozen.spendvault.ui.screens
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -42,7 +43,6 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -72,8 +72,8 @@ fun TransactionsScreen(
     initialCategoryId: Long? = null,
     onInitialCategoryConsumed: () -> Unit = {},
 ) {
-    val state by vm.state.collectAsState()
-    val displayQuery by vm.displayQuery.collectAsState()
+    val state by vm.state.collectAsStateWithLifecycle()
+    val displayQuery by vm.displayQuery.collectAsStateWithLifecycle()
     var showFilters by remember { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
     val context = LocalContext.current
@@ -86,7 +86,7 @@ fun TransactionsScreen(
         }
     }
 
-    val exportMessage by vm.exportMessage.collectAsState()
+    val exportMessage by vm.exportMessage.collectAsStateWithLifecycle()
     LaunchedEffect(exportMessage) {
         exportMessage?.let {
             android.widget.Toast.makeText(context, it, android.widget.Toast.LENGTH_SHORT).show()
@@ -442,7 +442,7 @@ fun TransactionsScreen(
 
 @Composable
 private fun FilterPanel(vm: TransactionsViewModel, activeCount: Int) {
-    val state by vm.state.collectAsState()
+    val state by vm.state.collectAsStateWithLifecycle()
     val f = state.filters
     var minText by remember { mutableStateOf("") }
     var maxText by remember { mutableStateOf("") }
