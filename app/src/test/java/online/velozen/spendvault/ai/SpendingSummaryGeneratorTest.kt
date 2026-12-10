@@ -114,7 +114,7 @@ class SpendingSummaryGeneratorTest {
         )
         val categories = listOf(CategoryEntity(1, "Food", "🍽️", 0xFF0000L))
 
-        val prompt = SpendingSummaryGenerator.buildPrompt(metrics, categories, "this month")
+        val prompt = SpendingSummaryGenerator.buildPrompt(metrics, categories, "this month").text
         assertTrue(prompt.contains("1500")) // totalSpent/100 = 1500
         assertTrue(prompt.contains("this month"))
         assertTrue(prompt.contains("Swiggy"))

@@ -2,6 +2,9 @@ package online.velozen.spendvault.ai
 
 import online.velozen.spendvault.data.db.CategoryEntity
 import online.velozen.spendvault.data.db.TransactionEntity
+import online.velozen.spendvault.privacy.MaskedPayload
+import online.velozen.spendvault.privacy.OutboundPurpose
+import online.velozen.spendvault.privacy.OutboundSanitizer
 import java.time.Instant
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
@@ -23,30 +26,35 @@ data class SpendingMetrics(
  */
 object SpendingSummaryGenerator {
 
+    /**
+     * Build the recap prompt. Totals are app-derived aggregates; category and merchant names go
+     * in as data through [OutboundSanitizer] (PRIV-4), which keeps amounts and merchant names but
+     * masks any identifier or long digit run.
+     */
     fun buildPrompt(
         metrics: SpendingMetrics,
         categories: List<CategoryEntity>,
         period: String = "this month",
-    ): String = buildString {
-        append("You are a financial insights assistant for SpendLens, a personal expense app.\n")
-        append("Generate a brief, conversational spending summary (2-3 sentences max).\n\n")
+    ): MaskedPayload = OutboundSanitizer.prompt(OutboundPurpose.AI_SPENDING_RECAP) {
+        instruction("You are a financial insights assistant for SpendVault, a personal expense app.\n")
+        instruction("Generate a brief, conversational spending summary (2-3 sentences max).\n\n")
 
-        append("Spending metrics for $period:\n")
-        append("- Total spent: ₹${metrics.totalSpent / 100}\n")
-        append("- Total received: ₹${metrics.totalReceived / 100}\n")
-        append("- Transactions: ${metrics.transactionCount}\n")
+        data("Spending metrics for $period:\n")
+        data("- Total spent: ₹${metrics.totalSpent / 100}\n")
+        data("- Total received: ₹${metrics.totalReceived / 100}\n")
+        data("- Transactions: ${metrics.transactionCount}\n")
 
         metrics.topCategory?.let { (name, amount) ->
-            append("- Top category: $name (₹${amount / 100})\n")
+            data("- Top category: $name (₹${amount / 100})\n")
         }
         metrics.topMerchant?.let { (name, amount) ->
-            append("- Top merchant: $name (₹${amount / 100})\n")
+            data("- Top merchant: $name (₹${amount / 100})\n")
         }
 
-        append("\nGenerate insights about this spending pattern. Be concise and natural.\n")
-        append("Examples: 'You spent ₹12,000 this month, mostly on food and travel.'\n")
-        append("Or: 'Food is your largest expense at ₹8,500.'\n\n")
-        append("Respond with ONLY the summary text (1-3 sentences), no markdown or explanation.")
+        instruction("\nGenerate insights about this spending pattern. Be concise and natural.\n")
+        instruction("Examples: 'You spent ₹12,000 this month, mostly on food and travel.'\n")
+        instruction("Or: 'Food is your largest expense at ₹8,500.'\n\n")
+        instruction("Respond with ONLY the summary text (1-3 sentences), no markdown or explanation.")
     }
 
     fun parseSummary(text: String?): String? {

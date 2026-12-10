@@ -5,6 +5,7 @@ import online.velozen.spendvault.data.db.RawSmsEntity
 import online.velozen.spendvault.data.db.RawStatus
 import online.velozen.spendvault.data.db.SmsPatternEntity
 import online.velozen.spendvault.di.AppContainer
+import online.velozen.spendvault.privacy.MaskedSms
 import online.velozen.spendvault.util.AppLog
 import online.velozen.spendvault.work.PatternApplyWorker
 import kotlinx.coroutines.Dispatchers
@@ -13,8 +14,12 @@ import kotlinx.coroutines.withContext
 /**
  * Orchestrates the AI "Teach" flow that turns unparsed SMS into regex parsing patterns.
  *
+ * **Privacy (SPEC §5.7):** the AI only ever sees masked SMS ([PromptGenerator], PRIV-2/6). It
+ * answers with a field map over the masked placeholders; the body regex is built on the device
+ * from the masked template ([AiBatchResult]) and validated against the real SMS here.
+ *
  * **Responsibility split:**
- * - AI is responsible for: bodyRegex, senderRegex. Nothing else.
+ * - AI is responsible for: which placeholder holds which field, senderRegex. Nothing else.
  * - The system (MerchantExtractor → MerchantResolver → pattern `party` group → Categoriser) is
  *   responsible for determining the merchant name, category, and emoji from the matched SMS body.
  *   The AI's `cleanMerchant`, `categoryName`, `logoEmoji` fields are intentionally ignored.
@@ -47,7 +52,11 @@ class AiPatternTeacher(private val container: AppContainer) {
     /** True when the AI flag is on and a usable key exists (so the direct API path can run). */
     fun aiUsable(): Boolean = container.aiConfigStore.isUsable()
 
-    /** Build the "Teach with AI" prompt for [smsList]. */
+    /**
+     * Build the masked "Teach with AI" prompt text for [smsList], for the clipboard flow. The
+     * masked items are remembered so a reply pasted back later can be resolved
+     * ([applyAiPatterns] without a list, [clipboardRegex]).
+     */
     fun generatePrompt(smsList: List<RawSmsEntity>): String = PromptGenerator.generate(smsList)
 
     /**
@@ -67,7 +76,11 @@ class AiPatternTeacher(private val container: AppContainer) {
         }
         val key = store.effectiveKey() ?: return TeachResult.Fallback
         AppLog.aiProcessing("pattern_teach", "generating_prompt", mapOf("sms_count" to smsList.size))
-        val prompt = generatePrompt(smsList)
+        val prepared = PromptGenerator.prepare(smsList)
+        val prompt = prepared.payload ?: run {
+            AppLog.aiSkipped("pattern_teach", "no_sendable_sms (personal/otp/unknown are never sent)")
+            return TeachResult.Error(PromptGenerator.NOTHING_SENDABLE)
+        }
         return when (
             val r = container.openRouterClient.complete(
                 key,
@@ -78,35 +91,16 @@ class AiPatternTeacher(private val container: AppContainer) {
         ) {
             is OpenRouterClient.Result.Success -> {
                 AppLog.aiProcessing("pattern_teach", "saving_patterns")
-                smsList.forEach { container.rawSmsDao.updateAiDebug(it.id, prompt, r.content) }
+                smsList.forEach { container.rawSmsDao.updateAiDebug(it.id, prompt.text, r.content) }
                 // Pass the specific teaching SMS so they are re-parsed immediately.
-                val patternCount = applyAiPatterns(r.content, teachingSmsList = smsList)
+                val patternCount = applyAiPatterns(r.content, teachingSmsList = smsList, maskedItems = prepared.items)
                 AppLog.aiApplied("pattern_teach", "patterns_saved=$patternCount reprocess_enqueued=true")
                 TeachResult.Applied(patternCount)
             }
             is OpenRouterClient.Result.Failure -> {
-                smsList.forEach { container.rawSmsDao.updateAiDebug(it.id, prompt, "ERROR: ${r.message}") }
+                smsList.forEach { container.rawSmsDao.updateAiDebug(it.id, prompt.text, "ERROR: ${r.message}") }
                 TeachResult.Error(r.message)
             }
-        }
-    }
-
-    private fun extractJson(input: String): String? {
-        val firstBracket = input.indexOf('[')
-        val firstBrace = input.indexOf('{')
-
-        if (firstBracket == -1 && firstBrace == -1) return null
-
-        return if (firstBracket != -1 && (firstBrace == -1 || firstBracket < firstBrace)) {
-            val lastBracket = input.lastIndexOf(']')
-            if (lastBracket != -1 && lastBracket > firstBracket) {
-                input.substring(firstBracket, lastBracket + 1)
-            } else null
-        } else {
-            val lastBrace = input.lastIndexOf('}')
-            if (lastBrace != -1 && lastBrace > firstBrace) {
-                input.substring(firstBrace, lastBrace + 1)
-            } else null
         }
     }
 
@@ -174,26 +168,39 @@ class AiPatternTeacher(private val container: AppContainer) {
     }
 
     /**
-     * Parse the AI JSON response, save each valid pattern (regex only), immediately re-parse the
+     * Parse the AI JSON response, build and save each pattern, immediately re-parse the
      * [teachingSmsList] SMS so the user sees updated transaction cards right away, then enqueue
      * [PatternApplyWorker] to reprocess the full inbox in the background.
      *
-     * Only `name`, `senderRegex`, and `bodyRegex` are read from the AI response. Merchant name,
-     * category, and emoji are determined entirely by the system pipeline (MerchantExtractor →
-     * MerchantResolver → Categoriser) when the pattern is applied.
+     * The response is a field map per masked SMS (see [PromptGenerator]); the body regex is built
+     * locally from each item's masked template. Only `name`, `senderRegex` and `fields` are read
+     * from the AI. Merchant name, category, and emoji are determined entirely by the system
+     * pipeline (MerchantExtractor -> MerchantResolver -> Categoriser) when the pattern is applied.
      *
      * @param teachingSmsList the specific SMS used in the teaching session; when provided, these
      *   are re-parsed synchronously before the background worker is enqueued, giving immediate
      *   feedback on the transaction card. Null in the clipboard flow (worker handles it all).
+     * @param maskedItems the masked SMS the prompt was built from, aligned with the AI's answers.
+     *   Defaults to masking [teachingSmsList] again (masking is deterministic), or, in the
+     *   clipboard flow, the items of the last prompt [generatePrompt] copied.
      * @return the number of patterns successfully saved.
      */
     suspend fun applyAiPatterns(
         jsonString: String,
         teachingSmsList: List<RawSmsEntity>? = null,
+        maskedItems: List<MaskedSms?>? = null,
     ): Int = withContext(Dispatchers.IO) {
         val savedPatternIds = mutableListOf<Long>()
         try {
-            val extracted = extractJson(jsonString) ?: run {
+            val items = maskedItems
+                ?: teachingSmsList?.let { PromptGenerator.prepare(it).items }
+                ?: PromptGenerator.lastCopiedItems
+            if (items.isNullOrEmpty() || items.all { it == null }) {
+                AppLog.aiFailure("pattern_teach", "n/a", null, "No masked prompt to resolve the response against", 0)
+                return@withContext 0
+            }
+            val results = AiBatchResult.parseBatch(items, jsonString)
+            if (results.all { it == null }) {
                 AppLog.aiFailure("pattern_teach", "n/a", null, "No JSON found in model response", 0)
                 return@withContext 0
             }
@@ -201,25 +208,12 @@ class AiPatternTeacher(private val container: AppContainer) {
             val allSms = container.rawSmsDao.listByStatus(RawStatus.UNPARSED) +
                 container.rawSmsDao.listByStatus(RawStatus.PARSED)
 
-            val objects = when {
-                extracted.startsWith("[") -> {
-                    val array = org.json.JSONArray(extracted)
-                    (0 until array.length()).map { array.getJSONObject(it) }
-                }
-                extracted.startsWith("{") -> listOf(org.json.JSONObject(extracted))
-                else -> emptyList()
-            }
-
-            for (obj in objects) {
-                val bodyRegex = obj.optString("bodyRegex")
-                if (bodyRegex.isNullOrBlank()) continue
-                val senderRegex = obj.optString("senderRegex").takeIf { it != "null" && it.isNotBlank() }
-                val name = obj.optString("name").takeIf { it.isNotBlank() } ?: "AI Pattern"
-
+            for (result in results) {
+                val bodyRegex = result?.bodyRegex ?: continue
                 val patternId = saveAiPattern(
-                    name = name,
+                    name = result.name ?: "AI Pattern",
                     bodyRegex = bodyRegex,
-                    senderRegex = senderRegex,
+                    senderRegex = result.senderRegex,
                     cachedRawSmsList = allSms,
                 )
                 if (patternId != null) savedPatternIds += patternId
@@ -244,6 +238,14 @@ class AiPatternTeacher(private val container: AppContainer) {
     }
 
     companion object {
+        /**
+         * Body regex for the [index]th answer of a reply pasted from the clipboard, built locally
+         * from the last copied masked prompt; null when the answer is not a learnable pattern.
+         */
+        fun clipboardRegex(answer: org.json.JSONObject, index: Int): String? {
+            val item = PromptGenerator.lastCopiedItems?.filterNotNull()?.getOrNull(index) ?: return null
+            return AiBatchResult.parseBatch(listOf(item), answer.toString()).single()?.bodyRegex
+        }
         /**
          * Attempt to fix common AI regex mistakes so the pattern actually matches the sample SMS.
          *

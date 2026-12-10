@@ -8,7 +8,7 @@ import org.junit.Test
 class MerchantConsolidationTest {
 
     @Test fun `prompt lists every merchant name and asks for JSON groups`() {
-        val prompt = MerchantConsolidation.buildPrompt(listOf("SWIGGY", "Swiggy*Delhi", "AMAZON IN"))
+        val prompt = MerchantConsolidation.buildPrompt(listOf("SWIGGY", "Swiggy*Delhi", "AMAZON IN")).text
         assertTrue(prompt.contains("SWIGGY"))
         assertTrue(prompt.contains("Swiggy*Delhi"))
         assertTrue(prompt.contains("AMAZON IN"))

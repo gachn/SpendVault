@@ -11,7 +11,7 @@ class CategorySuggesterTest {
     private val validIds = setOf(1L, 3L, 4L)
 
     @Test fun `prompt lists every category, every merchant and asks for JSON`() {
-        val prompt = CategorySuggester.buildPrompt(listOf("Swiggy", "Uber"), categories)
+        val prompt = CategorySuggester.buildPrompt(listOf("Swiggy", "Uber"), categories).text
         assertTrue(prompt.contains("1: Food & Dining"))
         assertTrue(prompt.contains("3: Transport"))
         assertTrue(prompt.contains("Swiggy"))
