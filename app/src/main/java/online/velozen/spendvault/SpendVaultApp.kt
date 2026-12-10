@@ -41,6 +41,8 @@ class SpendVaultApp : Application() {
         online.velozen.spendvault.work.VelocityAlertWorker.schedule(this)
         online.velozen.spendvault.work.WidgetRefreshWorker.schedule(this)
         online.velozen.spendvault.work.MerchantConsolidationWorker.schedule(this)
+        online.velozen.spendvault.otp.OtpCleanupWorker.schedule(this)
+        online.velozen.spendvault.otp.OtpNotifier.ensureChannel(this)
         
         setupDebugAnalyticsSync()
         // 2.0 messaging: Telephony mirror (observer + initial/incremental sync) when SMS access exists.

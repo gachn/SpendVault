@@ -32,8 +32,9 @@ import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
         MessageEntity::class,
         ConversationEntity::class,
         MessageFtsEntity::class,
+        OtpEntity::class,
     ],
-    version = 22,
+    version = 23,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -52,6 +53,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun promotionalExclusionDao(): PromotionalExclusionDao
     abstract fun messageDao(): MessageDao
     abstract fun conversationDao(): ConversationDao
+    abstract fun otpDao(): OtpDao
 
     companion object {
         private const val DB_NAME = "spendlens.db"
@@ -400,6 +402,28 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * v23 (SpendVault 2.0 P0-c): OTP Vault table (SPEC §5.3 / §8.2). Additive only; no
+         * backfill — 1.x never stored OTPs. Lives in [MIGRATION_22_23_SQL] so the JVM migration
+         * test replays the identical SQL; must stay byte-compatible with Room's generated schema.
+         */
+        internal val MIGRATION_22_23_SQL: List<String> = listOf(
+            "CREATE TABLE IF NOT EXISTS `otps` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`code` TEXT NOT NULL, `issuer` TEXT, `purpose` TEXT NOT NULL, `amountMinor` INTEGER, " +
+                "`currency` TEXT, `merchant` TEXT, `source` TEXT NOT NULL, `sourcePackage` TEXT, " +
+                "`sender` TEXT NOT NULL, `messageId` INTEGER, `receivedAt` INTEGER NOT NULL, " +
+                "`expiresAt` INTEGER NOT NULL, `copiedAt` INTEGER, `deletedAt` INTEGER)",
+            "CREATE INDEX IF NOT EXISTS `index_otps_receivedAt` ON `otps` (`receivedAt`)",
+            "CREATE INDEX IF NOT EXISTS `index_otps_expiresAt` ON `otps` (`expiresAt`)",
+            "CREATE INDEX IF NOT EXISTS `index_otps_messageId` ON `otps` (`messageId`)",
+        )
+
+        private val MIGRATION_22_23 = object : Migration(22, 23) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                MIGRATION_22_23_SQL.forEach(db::execSQL)
+            }
+        }
+
         private val MIGRATION_15_16 = object : Migration(15, 16) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL(
@@ -424,9 +448,9 @@ abstract class AppDatabase : RoomDatabase() {
                     MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12,
                     MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17,
                     MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21,
-                    MIGRATION_21_22,
+                    MIGRATION_21_22, MIGRATION_22_23,
                 )
-                // No destructive fallback: every version 1..22 has an explicit migration, and a
+                // No destructive fallback: every version 1..23 has an explicit migration, and a
                 // failed 2.0 upgrade must never silently wipe the user's messages/transactions.
                 .build()
         }

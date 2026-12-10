@@ -180,12 +180,28 @@ class AppContainer(context: Context) {
         online.velozen.spendvault.sms.send.SmsSender(appContext, messageRepository, telephonyProviderWriter, smsRoleManager)
     }
 
-    /**
-     * OTP step of the incoming pipeline. HOOK POINT for the otp/ package: replace NONE with the
-     * OtpDetector-backed implementation of [online.velozen.spendvault.messaging.OtpMessageHook].
-     */
+    // ---- OTP vault (docs/revamp/SPEC.md §5.3) ----
+
+    val otpSettingsStore by lazy { online.velozen.spendvault.otp.OtpSettingsStore(appContext) }
+    val otpRepository by lazy { online.velozen.spendvault.otp.OtpRepository(database.otpDao()) }
+    val otpClipboard by lazy { online.velozen.spendvault.otp.OtpClipboard(appContext) }
+    val otpNotifier by lazy { online.velozen.spendvault.otp.OtpNotifier(appContext, otpClipboard) }
+    val otpSmsDeleter: online.velozen.spendvault.otp.OtpSmsDeleter by lazy {
+        online.velozen.spendvault.otp.TelephonyOtpSmsDeleter(appContext) { smsRoleManager.mode.value }
+    }
+
+    /** Detect → store → heads-up / auto-copy; shared by the SMS hook and the notification listener. */
+    val otpIngestor by lazy {
+        online.velozen.spendvault.otp.OtpIngestor(
+            repository = otpRepository,
+            alerts = otpNotifier,
+            settings = otpSettingsStore::current,
+        )
+    }
+
+    /** OTP step of the incoming pipeline: [online.velozen.spendvault.otp.OtpDetector]-backed. */
     val otpMessageHook: online.velozen.spendvault.messaging.OtpMessageHook by lazy {
-        online.velozen.spendvault.messaging.OtpMessageHook.NONE
+        online.velozen.spendvault.otp.OtpDetectorHook(otpIngestor)
     }
 
     /**
