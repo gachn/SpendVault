@@ -153,7 +153,7 @@ data class BalanceSnapshotEntity(
 )
 
 /** A learnable SMS pattern (built-in seed, AI/heuristic-generated, or user-defined). */
-@Entity(tableName = "sms_patterns", indices = [Index("priority"), Index("enabled")])
+@Entity(tableName = "sms_patterns", indices = [Index("priority"), Index("enabled"), Index("senderKey")])
 data class SmsPatternEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val name: String,
@@ -165,6 +165,17 @@ data class SmsPatternEntity(
     val matchCount: Int = 0,
     val lastMatchedAt: Long? = null,
     val sampleSms: String? = null,
+    /**
+     * PRIV-1 masked template (`... INR {AMOUNT} at {MERCHANT}`) the regex was built from. Null for
+     * regexes built from real text (legacy heuristics, user/AI regexes), which must never be shared.
+     */
+    val template: String? = null,
+    /** JSON object `field -> token id` for [template]; null when [template] is. */
+    val fieldMapJson: String? = null,
+    /** DLT sender key (`HDFCBK`) the pattern is for; null for phone / unknown senders. */
+    val senderKey: String? = null,
+    /** Version of the shared pack this row came from, for [PatternSource.CLOUD] rows. */
+    val cloudVersion: Int? = null,
 )
 
 object PatternSource {
@@ -172,6 +183,8 @@ object PatternSource {
     const val AI = "AI"
     const val HEURISTIC = "HEURISTIC"
     const val USER = "USER"
+    /** Fetched from the shared, server-validated pattern packs. */
+    const val CLOUD = "CLOUD"
 }
 
 object PatternSyncStatus {

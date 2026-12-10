@@ -34,7 +34,7 @@ import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
         MessageFtsEntity::class,
         OtpEntity::class,
     ],
-    version = 24,
+    version = 25,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -447,6 +447,21 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** v25: learned patterns keep their masked template and DLT sender key (shareable patterns). */
+        internal val MIGRATION_24_25_SQL: List<String> = listOf(
+            "ALTER TABLE `sms_patterns` ADD COLUMN `template` TEXT",
+            "ALTER TABLE `sms_patterns` ADD COLUMN `fieldMapJson` TEXT",
+            "ALTER TABLE `sms_patterns` ADD COLUMN `senderKey` TEXT",
+            "ALTER TABLE `sms_patterns` ADD COLUMN `cloudVersion` INTEGER",
+            "CREATE INDEX IF NOT EXISTS `index_sms_patterns_senderKey` ON `sms_patterns` (`senderKey`)",
+        )
+
+        private val MIGRATION_24_25 = object : Migration(24, 25) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                MIGRATION_24_25_SQL.forEach(db::execSQL)
+            }
+        }
+
         private val MIGRATION_15_16 = object : Migration(15, 16) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL(
@@ -471,9 +486,9 @@ abstract class AppDatabase : RoomDatabase() {
                     MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12,
                     MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17,
                     MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21,
-                    MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24,
+                    MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25,
                 )
-                // No destructive fallback: every version 1..24 has an explicit migration, and a
+                // No destructive fallback: every version 1..25 has an explicit migration, and a
                 // failed 2.0 upgrade must never silently wipe the user's messages/transactions.
                 .build()
         }

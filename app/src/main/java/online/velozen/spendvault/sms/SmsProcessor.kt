@@ -32,6 +32,9 @@ import online.velozen.spendvault.parser.DuplicateDetector
 import online.velozen.spendvault.parser.FinancialSenderFilter
 import online.velozen.spendvault.parser.FinancialSmsFilter
 import online.velozen.spendvault.parser.PatternRegex
+import org.json.JSONObject
+import online.velozen.spendvault.parser.SenderPattern
+import online.velozen.spendvault.privacy.PatternTemplate
 import online.velozen.spendvault.parser.MerchantEchoDetector
 import online.velozen.spendvault.parser.MerchantExtractor
 import online.velozen.spendvault.parser.PatternEngine
@@ -682,7 +685,7 @@ class SmsProcessor(
     private suspend fun tryLearnPattern(rawId: Long, msg: SmsMessage): Long? {
         val gen = generator.generate(msg.body, msg.sender) ?: return null
         if (gen.viaAi) rawDao.updateAiDebug(rawId, gen.promptText, gen.responseText)
-        return validateAndSavePattern(msg, gen.bodyRegex, gen.senderRegex, gen.name, gen.viaAi)
+        return validateAndSavePattern(msg, gen.bodyRegex, gen.senderRegex, gen.name, gen.viaAi, gen.template)
     }
 
     /**
@@ -696,6 +699,7 @@ class SmsProcessor(
         senderRegex: String?,
         name: String,
         viaAi: Boolean,
+        template: PatternTemplate? = null,
     ): Long? {
         val body = runCatching { PatternRegex.compile(bodyRegex) }.getOrNull() ?: return null
         val sender = senderRegex?.let { runCatching { Regex(it) }.getOrNull() }
@@ -711,6 +715,9 @@ class SmsProcessor(
                 priority = LEARNED_PRIORITY,
                 source = if (viaAi) PatternSource.AI else PatternSource.HEURISTIC,
                 sampleSms = msg.body,
+                template = template?.template,
+                fieldMapJson = template?.let { JSONObject(it.fieldMap as Map<*, *>).toString() },
+                senderKey = SenderPattern.forSender(msg.sender)?.key,
             ),
         )
     }
