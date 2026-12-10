@@ -11,6 +11,17 @@
     -->
     <uses-permission android:name="android.permission.READ_SMS" />
     <uses-permission android:name="android.permission.RECEIVE_SMS" />
+    <!--
+      SpendVault 2.0 default-SMS-app permissions (docs/revamp/SPEC.md §8.4). Only usable in
+      full once the user grants RoleManager.ROLE_SMS; companion mode keeps the 1.x set above.
+      BIND_NOTIFICATION_LISTENER_SERVICE is declared on the OTP listener <service> (otp/ package).
+    -->
+    <uses-permission android:name="android.permission.SEND_SMS" />
+    <uses-permission android:name="android.permission.RECEIVE_MMS" />
+    <uses-permission android:name="android.permission.RECEIVE_WAP_PUSH" />
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <!-- SIM selection for dual-SIM sending (SubscriptionManager). -->
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
     <!-- Posting parse-complete notifications (Android 13+) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!--
@@ -21,6 +32,17 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- New Relic agent: upload telemetry and logs -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <!--
+      OTP settings list launchable apps so the user can allowlist which ones the OTP notification
+      reader inspects (SPEC OTP-5). Launcher-intent visibility only; no QUERY_ALL_PACKAGES.
+    -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
 
     <application
         android:name="online.velozen.spendvault.SpendVaultApp"
@@ -44,7 +66,67 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!--
+              Compose entry point required for the default SMS role (SPEC MSG-2). MainActivity
+              opens the conversation / compose screen for the sms:/smsto: recipient.
+            -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SENDTO" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="sms" />
+                <data android:scheme="smsto" />
+                <data android:scheme="mms" />
+                <data android:scheme="mmsto" />
+            </intent-filter>
         </activity>
+
+        <!-- Default SMS app: new SMS delivered only to the default app (Full mode). -->
+        <receiver
+            android:name=".sms.deliver.SmsDeliverReceiver"
+            android:exported="true"
+            android:permission="android.permission.BROADCAST_SMS">
+            <intent-filter>
+                <action android:name="android.provider.Telephony.SMS_DELIVER" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Default SMS app: MMS WAP push (stub until MMS support, SPEC MSG-12). -->
+        <receiver
+            android:name=".sms.deliver.MmsWapPushReceiver"
+            android:exported="true"
+            android:permission="android.permission.BROADCAST_WAP_PUSH">
+            <intent-filter>
+                <action android:name="android.provider.Telephony.WAP_PUSH_DELIVER" />
+                <data android:mimeType="application/vnd.wap.mms-message" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Default SMS app: "respond via message" from the incoming-call screen. -->
+        <service
+            android:name=".sms.deliver.HeadlessSmsSendService"
+            android:exported="true"
+            android:permission="android.permission.SEND_RESPOND_VIA_MESSAGE">
+            <intent-filter>
+                <action android:name="android.intent.action.RESPOND_VIA_MESSAGE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="sms" />
+                <data android:scheme="smsto" />
+                <data android:scheme="mms" />
+                <data android:scheme="mmsto" />
+            </intent-filter>
+        </service>
+
+        <!-- Sent / delivered results of SmsSender's PendingIntents. Internal only. -->
+        <receiver
+            android:name=".sms.send.SmsStatusReceiver"
+            android:exported="false" />
+
+        <!-- Inline Reply / Mark read actions of message notifications (SPEC MSG-8). Internal only. -->
+        <receiver
+            android:name=".messaging.NotificationActionReceiver"
+            android:exported="false" />
 
         <!-- Fires when a new SMS arrives; enqueues a WorkManager job to parse it. -->
         <receiver
@@ -81,6 +163,26 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_category_info" />
         </receiver>
+
+        <!-- OTP notification "Copy" action (SPEC OTP-3). Internal only. -->
+        <receiver
+            android:name=".otp.OtpActionReceiver"
+            android:exported="false" />
+
+        <!--
+          OTP from other apps (SPEC OTP-5). Inert until the user grants notification access after
+          the in-app disclosure; only allowlisted packages are inspected, and only detected codes
+          are stored (SEC-6).
+        -->
+        <service
+            android:name=".otp.OtpNotificationListener"
+            android:exported="true"
+            android:label="@string/otp_listener_label"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
 
         <provider
             android:name="androidx.core.content.FileProvider"

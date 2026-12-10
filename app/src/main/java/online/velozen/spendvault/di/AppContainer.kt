@@ -51,7 +51,7 @@ class AppContainer(context: Context) {
     val planStore by lazy { PlanStore(appContext) }
 
     /** AI flag, model slug and (encrypted) API-key override for the OpenRouter-backed flows. */
-    val aiConfigStore by lazy { AiConfigStore(appContext, planStore) }
+    val aiConfigStore by lazy { AiConfigStore(appContext, planStore) { settingsStore.aiParsingEnabled() } }
 
     /** Cache for the Premium AI monthly spending recap shown on the Dashboard. */
     val insightsStore by lazy { online.velozen.spendvault.data.prefs.InsightsStore(appContext) }
@@ -161,6 +161,129 @@ class AppContainer(context: Context) {
     }
 
     val smsImporter: SmsImporter by lazy { SmsImporter(appContext, smsProcessor) }
+
+    // ---- SpendVault 2.0 messaging (docs/revamp/SPEC.md §8) ----
+
+    /** Default-SMS-role state (Full / Companion / None). Refresh on every Activity resume. */
+    val smsRoleManager by lazy { online.velozen.spendvault.sms.role.DefaultSmsRoleManager(appContext) }
+
+    val messageRepository by lazy { online.velozen.spendvault.messaging.MessageRepository(database) }
+
+    val messagingSyncStore by lazy { online.velozen.spendvault.sms.sync.MessagingSyncStore(appContext) }
+
+    /** Watches content://sms → incremental TelephonySyncWorker. Registered by SpendVaultApp. */
+    val smsContentObserver by lazy { online.velozen.spendvault.sms.sync.SmsContentObserver(appContext) }
+
+    val telephonyProviderWriter by lazy { online.velozen.spendvault.sms.deliver.TelephonyProviderWriter(appContext) }
+
+    val smsSender by lazy {
+        online.velozen.spendvault.sms.send.SmsSender(appContext, messageRepository, telephonyProviderWriter, smsRoleManager)
+    }
+
+    // ---- OTP vault (docs/revamp/SPEC.md §5.3) ----
+
+    val otpSettingsStore by lazy { online.velozen.spendvault.otp.OtpSettingsStore(appContext) }
+    val otpRepository by lazy { online.velozen.spendvault.otp.OtpRepository(database.otpDao()) }
+    val otpClipboard by lazy { online.velozen.spendvault.otp.OtpClipboard(appContext) }
+    val otpNotifier by lazy { online.velozen.spendvault.otp.OtpNotifier(appContext, otpClipboard) }
+    val otpSmsDeleter: online.velozen.spendvault.otp.OtpSmsDeleter by lazy {
+        online.velozen.spendvault.otp.TelephonyOtpSmsDeleter(appContext) { smsRoleManager.mode.value }
+    }
+
+    /** Detect → store → heads-up / auto-copy; shared by the SMS hook and the notification listener. */
+    val otpIngestor by lazy {
+        online.velozen.spendvault.otp.OtpIngestor(
+            repository = otpRepository,
+            alerts = otpNotifier,
+            settings = otpSettingsStore::current,
+        )
+    }
+
+    /** OTP step of the incoming pipeline: [online.velozen.spendvault.otp.OtpDetector]-backed. */
+    val otpMessageHook: online.velozen.spendvault.messaging.OtpMessageHook by lazy {
+        online.velozen.spendvault.otp.OtpDetectorHook(otpIngestor)
+    }
+
+    /**
+     * Smart-inbox step of the incoming pipeline. HOOK POINT for the inbox/ package: replace NONE
+     * with the InboxClassifier-backed [online.velozen.spendvault.messaging.InboxClassifierHook].
+     */
+    val inboxClassifierHook: online.velozen.spendvault.messaging.InboxClassifierHook by lazy { inboxClassifierAdapter }
+
+    /** User sender rules ("Always show X in Offers", SPEC INB-4). */
+    val senderRuleStore by lazy { online.velozen.spendvault.messaging.SenderRuleStore(appContext) }
+
+    /** Phonebook lookups (names, isContact, compose picker). No-op without READ_CONTACTS. */
+    val contactResolver by lazy { online.velozen.spendvault.messaging.ContactResolver(appContext) }
+
+    /** InboxClassifier behind the classifier hook (SPEC §5.2). */
+    val inboxClassifierAdapter by lazy {
+        online.velozen.spendvault.messaging.InboxClassifierAdapter(
+            rules = senderRuleStore::current,
+            isContact = contactResolver::isContact,
+        )
+    }
+
+    /** Classifies imported / backfilled messages (category IS NULL) and resolves thread names. */
+    val categoryBackfill by lazy {
+        online.velozen.spendvault.messaging.CategoryBackfill(
+            repository = messageRepository,
+            classifier = inboxClassifierAdapter,
+            contactName = { contactResolver.lookup(it)?.name },
+        )
+    }
+
+    /** Message notifications: per-category channels, inline reply, mark read (SPEC MSG-8). */
+    val messageNotifier by lazy { online.velozen.spendvault.messaging.MessageNotifier(appContext, messageRepository) }
+
+    // ---- Messaging UI gateways (P0-b) ----
+
+    val conversationStore: online.velozen.spendvault.messaging.ConversationStore by lazy {
+        online.velozen.spendvault.messaging.RoomConversationStore(
+            repository = messageRepository,
+            providerWriter = telephonyProviderWriter,
+            roleManager = smsRoleManager,
+            senderRules = senderRuleStore,
+            notifier = messageNotifier,
+        )
+    }
+
+    val smsGateway: online.velozen.spendvault.messaging.SmsGateway by lazy {
+        online.velozen.spendvault.messaging.AndroidSmsGateway(appContext, smsSender, telephonyProviderWriter, smsRoleManager)
+    }
+
+    val contactsGateway: online.velozen.spendvault.messaging.ContactsGateway by lazy {
+        online.velozen.spendvault.messaging.AndroidContactsGateway(contactResolver)
+    }
+
+    /** SMS_DELIVER / SMS_RECEIVED → provider → messages → OTP → classifier → SmsProcessor. */
+    val incomingMessagePipeline by lazy {
+        online.velozen.spendvault.messaging.IncomingMessagePipeline(
+            repository = messageRepository,
+            providerWriter = telephonyProviderWriter,
+            otpHook = { otpMessageHook },
+            classifierHook = { inboxClassifierHook },
+            enqueueFinance = { address, body, ts ->
+                online.velozen.spendvault.work.SmsSyncWorker.enqueueSingle(appContext, address, body, ts)
+            },
+            notify = { message, otpHandled -> messageNotifier.notifyThread(message.threadId, otpHandled) },
+        )
+    }
+
+    /**
+     * Starts the Telephony mirror when SMS access exists: registers the content observer and runs
+     * the initial import once (later launches run an incremental catch-up). Safe to call
+     * repeatedly — e.g. on app start and whenever [smsRoleManager] reports a mode change.
+     */
+    fun startMessagingSync() {
+        if (!online.velozen.spendvault.sms.sync.TelephonySyncWorker.hasReadSms(appContext)) return
+        smsContentObserver.register()
+        if (messagingSyncStore.isInitialSyncDone()) {
+            online.velozen.spendvault.sms.sync.TelephonySyncWorker.enqueueIncremental(appContext)
+        } else {
+            online.velozen.spendvault.sms.sync.TelephonySyncWorker.enqueueFull(appContext)
+        }
+    }
 
     /** AI fallback that categorises transactions no keyword rule could classify. */
     val aiCategorizer: online.velozen.spendvault.ai.AiCategorizer by lazy { online.velozen.spendvault.ai.AiCategorizer(this) }

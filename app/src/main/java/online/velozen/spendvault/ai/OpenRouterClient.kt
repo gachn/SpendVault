@@ -1,5 +1,6 @@
 package online.velozen.spendvault.ai
 
+import online.velozen.spendvault.privacy.MaskedPayload
 import online.velozen.spendvault.util.AppLog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -14,8 +15,10 @@ import java.net.URL
  * in [WebMerchantResolver]) so no HTTP-client dependency is added. Body building / response
  * parsing live in [OpenRouter] and are unit-tested separately.
  *
- * This is the only path that sends (PII-masked) SMS templates and merchant names off-device; it is
- * gated behind the AI flag + a configured API key (see [online.velozen.spendvault.data.prefs.AiConfigStore]).
+ * This is the only path that sends anything to the AI off-device. It accepts only a
+ * [MaskedPayload] built by [online.velozen.spendvault.privacy.OutboundSanitizer] (SPEC PRIV-4,
+ * SEC-4), and is gated behind the AI flag + a configured API key (see
+ * [online.velozen.spendvault.data.prefs.AiConfigStore]).
  */
 class OpenRouterClient {
 
@@ -25,19 +28,25 @@ class OpenRouterClient {
     }
 
     /**
-     * Call [model] with [prompt] using [apiKey]. Never throws; network errors map to [Result.Failure].
+     * Call [model] with the masked [prompt] using [apiKey]. Never throws; network errors map to
+     * [Result.Failure].
+     *
+     * On success, placeholders the model echoes back from the prompt's own data segments (e.g. a
+     * merchant name that held a masked number) are restored locally via [MaskedPayload.restore],
+     * so callers can match the reply against their real values. Per-SMS tokens are left as
+     * placeholders; callers resolve those through [MaskedPayload.smsItems].
      *
      * @param operation Short label for logs (e.g. `pattern_teach`, `merchant_consolidation`).
      */
     suspend fun complete(
         apiKey: String,
         model: String,
-        prompt: String,
+        prompt: MaskedPayload,
         operation: String = "openrouter_chat",
     ): Result = withContext(Dispatchers.IO) {
         val startedAt = System.currentTimeMillis()
-        AppLog.aiStart(operation, model, mapOf("prompt_chars" to prompt.length))
-        AppLog.aiPrompt(operation, model, prompt)
+        AppLog.aiStart(operation, model, mapOf("prompt_chars" to prompt.length, "purpose" to prompt.purpose.name))
+        AppLog.aiPrompt(operation, model, prompt.text)
         AppLog.aiProcessing(operation, "building_request")
 
         // HttpURLConnection's connectTimeout/readTimeout bound individual socket operations, but
@@ -84,7 +93,7 @@ class OpenRouterClient {
                         Result.Failure("Empty AI response")
                     } else {
                         AppLog.aiResponse(operation, model, code, content, elapsedMs)
-                        Result.Success(content)
+                        Result.Success(prompt.restore(content))
                     }
                 }
             } catch (e: Exception) {

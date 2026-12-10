@@ -29,8 +29,12 @@ import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
         SenderClassificationEntity::class,
         PromotionalExclusionEntity::class,
         BalanceSnapshotEntity::class,
+        MessageEntity::class,
+        ConversationEntity::class,
+        MessageFtsEntity::class,
+        OtpEntity::class,
     ],
-version = 21,
+    version = 23,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -47,6 +51,9 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun savingsGoalDao(): SavingsGoalDao
     abstract fun senderClassificationDao(): SenderClassificationDao
     abstract fun promotionalExclusionDao(): PromotionalExclusionDao
+    abstract fun messageDao(): MessageDao
+    abstract fun conversationDao(): ConversationDao
+    abstract fun otpDao(): OtpDao
 
     companion object {
         private const val DB_NAME = "spendlens.db"
@@ -326,6 +333,97 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * v21 → v22 (SpendVault 2.0, SPEC §8.2): messaging tables `messages`, `conversations` and
+         * the `message_fts` FTS4 index (external content over `messages`, kept in sync by the four
+         * triggers Room generates for it), then a backfill of every existing `raw_sms` row into
+         * `messages` so 1.x history shows up in the inbox:
+         *  - linked back via rawSmsId (and transactionId when that SMS produced a transaction);
+         *  - marked read (it is history) with status RECEIVED, direction IN;
+         *  - threadId is a synthetic negative id per sender, -(1e12 + first raw id), kept clear of
+         *    [MessageKeys.syntheticThreadId]'s range; TelephonySyncWorker later moves the rows to
+         *    the real provider thread by matching dedupeKey;
+         *  - dedupeKey mirrors [MessageKeys.dedupeKey]: sender|receivedAt/1000|contentHash.
+         * Lives in [MIGRATION_21_22_SQL] so the JVM migration test replays the identical SQL.
+         * CREATE statements must stay byte-compatible with Room's generated schema.
+         */
+        internal val MIGRATION_21_22_SQL: List<String> = listOf(
+            "CREATE TABLE IF NOT EXISTS `messages` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`providerId` INTEGER, `threadId` INTEGER NOT NULL, `address` TEXT NOT NULL, " +
+                "`displayName` TEXT, `body` TEXT NOT NULL, `timestamp` INTEGER NOT NULL, " +
+                "`dateSent` INTEGER NOT NULL, `direction` TEXT NOT NULL, `status` TEXT NOT NULL, " +
+                "`subId` INTEGER NOT NULL, `category` TEXT, `isRead` INTEGER NOT NULL, " +
+                "`isStarred` INTEGER NOT NULL, `rawSmsId` INTEGER, `transactionId` INTEGER, " +
+                "`otpId` INTEGER, `contentHash` TEXT NOT NULL, `dedupeKey` TEXT NOT NULL)",
+            "CREATE UNIQUE INDEX IF NOT EXISTS `index_messages_providerId` ON `messages` (`providerId`)",
+            "CREATE UNIQUE INDEX IF NOT EXISTS `index_messages_dedupeKey` ON `messages` (`dedupeKey`)",
+            "CREATE INDEX IF NOT EXISTS `index_messages_threadId_timestamp` ON `messages` (`threadId`, `timestamp`)",
+            "CREATE INDEX IF NOT EXISTS `index_messages_rawSmsId` ON `messages` (`rawSmsId`)",
+            "CREATE INDEX IF NOT EXISTS `index_messages_contentHash` ON `messages` (`contentHash`)",
+            "CREATE TABLE IF NOT EXISTS `conversations` (`threadId` INTEGER NOT NULL, " +
+                "`addresses` TEXT NOT NULL, `displayName` TEXT, `category` TEXT, " +
+                "`isPinned` INTEGER NOT NULL, `isMuted` INTEGER NOT NULL, `isArchived` INTEGER NOT NULL, " +
+                "`isBlocked` INTEGER NOT NULL, `lastMessageAt` INTEGER NOT NULL, `snippet` TEXT, " +
+                "`unreadCount` INTEGER NOT NULL, `bankBrandKey` TEXT, PRIMARY KEY(`threadId`))",
+            "CREATE INDEX IF NOT EXISTS `index_conversations_lastMessageAt` ON `conversations` (`lastMessageAt`)",
+            "CREATE VIRTUAL TABLE IF NOT EXISTS `message_fts` USING FTS4(" +
+                "`body` TEXT NOT NULL, `address` TEXT NOT NULL, `displayName` TEXT, content=`messages`)",
+            "CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_message_fts_BEFORE_UPDATE " +
+                "BEFORE UPDATE ON `messages` BEGIN DELETE FROM `message_fts` WHERE `docid`=OLD.`rowid`; END",
+            "CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_message_fts_BEFORE_DELETE " +
+                "BEFORE DELETE ON `messages` BEGIN DELETE FROM `message_fts` WHERE `docid`=OLD.`rowid`; END",
+            "CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_message_fts_AFTER_UPDATE " +
+                "AFTER UPDATE ON `messages` BEGIN INSERT INTO `message_fts`(`docid`, `body`, `address`, " +
+                "`displayName`) VALUES (NEW.`rowid`, NEW.`body`, NEW.`address`, NEW.`displayName`); END",
+            "CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_message_fts_AFTER_INSERT " +
+                "AFTER INSERT ON `messages` BEGIN INSERT INTO `message_fts`(`docid`, `body`, `address`, " +
+                "`displayName`) VALUES (NEW.`rowid`, NEW.`body`, NEW.`address`, NEW.`displayName`); END",
+            // Backfill raw_sms → messages (AFTER_INSERT trigger fills message_fts as rows land).
+            "INSERT OR IGNORE INTO messages (providerId, threadId, address, displayName, body, timestamp, " +
+                "dateSent, direction, status, subId, category, isRead, isStarred, rawSmsId, transactionId, " +
+                "otpId, contentHash, dedupeKey) " +
+                "SELECT NULL, " +
+                "-(1000000000000 + (SELECT MIN(r2.id) FROM raw_sms r2 WHERE r2.sender = r.sender)), " +
+                "r.sender, NULL, r.body, r.receivedAt, 0, 'IN', 'RECEIVED', -1, NULL, 1, 0, r.id, " +
+                "(SELECT t.id FROM transactions t WHERE t.rawSmsId = r.id ORDER BY t.id LIMIT 1), " +
+                "NULL, r.contentHash, r.sender || '|' || (r.receivedAt / 1000) || '|' || r.contentHash " +
+                "FROM raw_sms r ORDER BY r.receivedAt, r.id",
+            "INSERT OR IGNORE INTO conversations (threadId, addresses, displayName, category, isPinned, " +
+                "isMuted, isArchived, isBlocked, lastMessageAt, snippet, unreadCount, bankBrandKey) " +
+                "SELECT m.threadId, MIN(m.address), NULL, NULL, 0, 0, 0, 0, MAX(m.timestamp), " +
+                "(SELECT m2.body FROM messages m2 WHERE m2.threadId = m.threadId " +
+                "ORDER BY m2.timestamp DESC, m2.id DESC LIMIT 1), 0, NULL " +
+                "FROM messages m GROUP BY m.threadId",
+        )
+
+        private val MIGRATION_21_22 = object : Migration(21, 22) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                MIGRATION_21_22_SQL.forEach(db::execSQL)
+            }
+        }
+
+        /**
+         * v23 (SpendVault 2.0 P0-c): OTP Vault table (SPEC §5.3 / §8.2). Additive only; no
+         * backfill — 1.x never stored OTPs. Lives in [MIGRATION_22_23_SQL] so the JVM migration
+         * test replays the identical SQL; must stay byte-compatible with Room's generated schema.
+         */
+        internal val MIGRATION_22_23_SQL: List<String> = listOf(
+            "CREATE TABLE IF NOT EXISTS `otps` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`code` TEXT NOT NULL, `issuer` TEXT, `purpose` TEXT NOT NULL, `amountMinor` INTEGER, " +
+                "`currency` TEXT, `merchant` TEXT, `source` TEXT NOT NULL, `sourcePackage` TEXT, " +
+                "`sender` TEXT NOT NULL, `messageId` INTEGER, `receivedAt` INTEGER NOT NULL, " +
+                "`expiresAt` INTEGER NOT NULL, `copiedAt` INTEGER, `deletedAt` INTEGER)",
+            "CREATE INDEX IF NOT EXISTS `index_otps_receivedAt` ON `otps` (`receivedAt`)",
+            "CREATE INDEX IF NOT EXISTS `index_otps_expiresAt` ON `otps` (`expiresAt`)",
+            "CREATE INDEX IF NOT EXISTS `index_otps_messageId` ON `otps` (`messageId`)",
+        )
+
+        private val MIGRATION_22_23 = object : Migration(22, 23) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                MIGRATION_22_23_SQL.forEach(db::execSQL)
+            }
+        }
+
         private val MIGRATION_15_16 = object : Migration(15, 16) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL(
@@ -350,8 +448,10 @@ abstract class AppDatabase : RoomDatabase() {
                     MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12,
                     MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17,
                     MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21,
+                    MIGRATION_21_22, MIGRATION_22_23,
                 )
-                .fallbackToDestructiveMigration() // safety net for older dev builds
+                // No destructive fallback: every version 1..23 has an explicit migration, and a
+                // failed 2.0 upgrade must never silently wipe the user's messages/transactions.
                 .build()
         }
     }

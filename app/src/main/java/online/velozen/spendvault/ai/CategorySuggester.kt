@@ -1,5 +1,8 @@
 package online.velozen.spendvault.ai
 
+import online.velozen.spendvault.privacy.MaskedPayload
+import online.velozen.spendvault.privacy.OutboundPurpose
+import online.velozen.spendvault.privacy.OutboundSanitizer
 import org.json.JSONArray
 import org.json.JSONException
 
@@ -24,15 +27,17 @@ object CategorySuggester {
      * pairs, choosing a category id strictly from the supplied list and omitting merchants it cannot
      * confidently place.
      */
-    fun buildPrompt(merchants: List<String>, categories: List<Pair<Long, String>>): String = buildString {
-        append("You are a transaction-categorisation assistant for SpendLens, a personal expense app.\n")
-        append("Assign each merchant below to the single best-fitting category.\n\n")
-        append("Categories (use the numeric id, never invent new ones):\n")
-        categories.forEach { (id, name) -> append("- ").append(id).append(": ").append(name).append('\n') }
-        append('\n')
-        append("Merchant names to categorise:\n")
-        merchants.forEach { append("- ").append(it).append('\n') }
-        append('\n')
+    fun buildPrompt(merchants: List<String>, categories: List<Pair<Long, String>>): MaskedPayload =
+        OutboundSanitizer.prompt(OutboundPurpose.AI_CATEGORIZE) {
+        instruction("You are a transaction-categorisation assistant for SpendVault, a personal expense app.\n")
+        instruction("Assign each merchant below to the single best-fitting category.\n\n")
+        instruction("Categories (use the numeric id, never invent new ones):\n")
+        categories.forEach { (id, name) -> instruction("- $id: ").data(name).instruction("\n") }
+        instruction("\n")
+        instruction("Merchant names to categorise:\n")
+        merchants.forEach { instruction("- ").data(it).instruction("\n") }
+        instruction("\n")
+        instruction(buildString {
         append("Rules:\n")
         append("- Pick a categoryId ONLY from the list above.\n")
         append("- Omit any merchant you cannot confidently categorise — do not guess.\n")
@@ -41,6 +46,7 @@ object CategorySuggester {
         append("[\n")
         append("  { \"merchant\": \"Swiggy\", \"categoryId\": 1 }\n")
         append("]")
+        })
     }
 
     /**

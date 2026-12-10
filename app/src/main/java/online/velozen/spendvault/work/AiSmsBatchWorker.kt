@@ -10,6 +10,7 @@ import online.velozen.spendvault.SpendVaultApp
 import online.velozen.spendvault.ai.AiBatchResult
 import online.velozen.spendvault.ai.AiSmsResult
 import online.velozen.spendvault.ai.OpenRouterClient
+import online.velozen.spendvault.ai.AiOutboundGate
 import online.velozen.spendvault.ai.PromptGenerator
 import online.velozen.spendvault.ai.TokenEstimator
 import online.velozen.spendvault.data.db.RawSmsDao
@@ -71,8 +72,16 @@ class AiSmsBatchWorker(
             val semaphore = Semaphore(concurrency)
             val applyMutex = Mutex()
 
+            // PRIV-6: personal, OTP and unknown messages never go to the AI, even masked. They fall
+            // straight back to the on-device regex pipeline.
+            val (sendable, refused) = pending.partition { AiOutboundGate.mask(it.sender, it.body) != null }
+            refused.forEach {
+                smsProcessor.applyAiBatchResult(it, null)
+                smsProcessor.advanceExternalProgress(resolvedCount.incrementAndGet())
+            }
+
             val batches = Channel<List<RawSmsEntity>>(Channel.UNLIMITED)
-            for (batch in packBatches(pending, maxTokens, maxItemsPerBatch)) batches.trySend(batch)
+            for (batch in packBatches(sendable, maxTokens, maxItemsPerBatch)) batches.trySend(batch)
             batches.close()
 
             coroutineScope {
@@ -101,13 +110,14 @@ class AiSmsBatchWorker(
         model: String,
         semaphore: Semaphore,
     ): Pair<String, List<AiSmsResult?>> {
-        val prompt = PromptGenerator.generate(batch)
+        val prepared = PromptGenerator.prepare(batch)
+        val prompt = prepared.payload ?: return "SKIPPED: not sendable" to List(batch.size) { null }
         val response = semaphore.withPermit {
             client.complete(key, model, prompt, operation = "sms_batch_classify")
         }
         return when (response) {
             is OpenRouterClient.Result.Success ->
-                response.content to AiBatchResult.parseBatch(batch.size, response.content)
+                response.content to AiBatchResult.parseBatch(prepared.items, response.content)
             is OpenRouterClient.Result.Failure -> {
                 AppLog.aiSkipped("sms_batch_classify", "call_failed: ${response.message}")
                 "ERROR: ${response.message}" to List(batch.size) { null }
@@ -124,9 +134,11 @@ class AiSmsBatchWorker(
         applyMutex: Mutex,
         resolvedCount: AtomicInteger,
     ) {
+        // Debug record stores the masked prompt that was sent, never the raw bodies.
+        val promptText = PromptGenerator.prepare(batch).payload?.text.orEmpty()
         applyMutex.withLock {
             batch.forEachIndexed { i, raw ->
-                rawDao.updateAiDebug(raw.id, PromptGenerator.generate(batch), responseText)
+                rawDao.updateAiDebug(raw.id, promptText, responseText)
                 val result = results.getOrNull(i)
                 if (result != null) {
                     smsProcessor.applyAiBatchResult(raw, result)

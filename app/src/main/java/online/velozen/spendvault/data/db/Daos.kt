@@ -142,6 +142,30 @@ interface RawSmsDao {
 
 @Dao
 interface TransactionDao {
+    // ---- P0-d smart transactions (messages ↔ transactions) ----
+
+    /** Transactions parsed from the messages of [threadId], with their category (TXN-4 bubbles). */
+    @Query(
+        "SELECT t.*, c.name AS categoryName, c.icon AS categoryIcon, c.color AS categoryColor " +
+            "FROM transactions t LEFT JOIN categories c ON c.id = t.categoryId " +
+            "WHERE t.id IN (SELECT m.transactionId FROM messages m WHERE m.threadId = :threadId AND m.transactionId IS NOT NULL)",
+    )
+    fun observeForThread(threadId: Long): Flow<List<TxnWithCategory>>
+
+    /** One transaction with its category (Transaction Detail, FIN-3). */
+    @Query(
+        "SELECT t.*, c.name AS categoryName, c.icon AS categoryIcon, c.color AS categoryColor " +
+            "FROM transactions t LEFT JOIN categories c ON c.id = t.categoryId WHERE t.id = :id",
+    )
+    fun observeWithCategory(id: Long): Flow<TxnWithCategory?>
+
+    /** The message a transaction was parsed from: linked by transactionId, else by raw_sms row. */
+    @Query(
+        "SELECT * FROM messages WHERE transactionId = :txnId OR (:rawSmsId IS NOT NULL AND rawSmsId = :rawSmsId) " +
+            "ORDER BY (transactionId = :txnId) DESC, timestamp ASC LIMIT 1",
+    )
+    suspend fun sourceMessage(txnId: Long, rawSmsId: Long?): MessageEntity?
+
     @Insert
     suspend fun insert(txn: TransactionEntity): Long
 

@@ -93,20 +93,16 @@ fun TransactionRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // Icon circle
-        val iconBg = if (isDebit)
-            MaterialTheme.colorScheme.surfaceContainerHigh
-        else
-            MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
-        val iconBorder = if (isDebit)
-            Color.White.copy(alpha = 0.08f)
-        else
-            MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
+        // LL2: 44dp tile tinted red (debit) / green (credit) so direction never relies on colour alone
+        // — the amount also carries a sign (SPEC §7).
+        val iconBg = if (isDebit) online.velozen.spendvault.ui.theme.LL2.DebitBg else online.velozen.spendvault.ui.theme.LL2.CreditBg
+        val iconBorder = Color.Transparent
 
         Surface(
             shape = RoundedCornerShape(12.dp),
             color = iconBg,
             border = BorderStroke(1.dp, iconBorder),
-            modifier = Modifier.size(48.dp),
+            modifier = Modifier.size(44.dp),
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Text(logoEmoji, style = MaterialTheme.typography.titleMedium)
@@ -182,7 +178,7 @@ fun TransactionRow(
         // Amount column
         Column(horizontalAlignment = Alignment.End) {
             Text(
-                (if (isDebit) "-" else "+") + Money.format(txn.amountMinor, txn.currency),
+                (if (isDebit) "− " else "+ ") + Money.format(txn.amountMinor, txn.currency),
                 style = MaterialTheme.typography.bodyLarge,
                 color = amountColor.copy(alpha = amountAlpha),
                 fontWeight = FontWeight.SemiBold,
@@ -241,7 +237,7 @@ fun SectionHeader(title: String, modifier: Modifier = Modifier, trailing: @Compo
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(title, style = MaterialTheme.typography.titleMedium)
+        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         trailing()
     }
 }

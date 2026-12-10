@@ -35,13 +35,19 @@ class SpendVaultApp : Application() {
         AppLog.i("SpendVaultApp starting version=${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
         container = AppContainer(this)
         createNotificationChannels()
+        runCatching { container.messageNotifier.createChannels() }
         online.velozen.spendvault.work.BillReminderWorker.schedule(this)
         online.velozen.spendvault.work.CardPaymentReminderWorker.schedule(this)
         online.velozen.spendvault.work.VelocityAlertWorker.schedule(this)
         online.velozen.spendvault.work.WidgetRefreshWorker.schedule(this)
         online.velozen.spendvault.work.MerchantConsolidationWorker.schedule(this)
+        online.velozen.spendvault.otp.OtpCleanupWorker.schedule(this)
+        online.velozen.spendvault.otp.OtpNotifier.ensureChannel(this)
         
         setupDebugAnalyticsSync()
+        // 2.0 messaging: Telephony mirror (observer + initial/incremental sync) when SMS access exists.
+        runCatching { container.startMessagingSync() }
+            .onFailure { AppLog.e("SpendVaultApp: messaging sync start failed", throwable = it) }
         
         appScope.launch {
             container.seed()

@@ -49,6 +49,11 @@ data class CurrencyPrefs(
 data class OnboardingPrefs(
     /** Whether the user has completed the onboarding flow. */
     val hasCompletedOnboarding: Boolean = false,
+    /**
+     * Whether the 2.0 intro (fresh install) or "what's new" (1.x upgrade) has been shown. A 1.x
+     * user upgrading has [hasCompletedOnboarding] = true but this false.
+     */
+    val v2IntroSeen: Boolean = false,
 )
 
 /** SMS-parsing choices, surfaced in Settings → SMS Filtering. */
@@ -131,7 +136,10 @@ class SettingsStore(context: Context) {
         CurrencyPrefs(primaryCurrencyOverride = prefs.getString(KEY_PRIMARY_CURRENCY, null))
 
     private fun loadOnboarding(): OnboardingPrefs =
-        OnboardingPrefs(hasCompletedOnboarding = prefs.getBoolean(KEY_ONBOARDING_COMPLETED, false))
+        OnboardingPrefs(
+            hasCompletedOnboarding = prefs.getBoolean(KEY_ONBOARDING_COMPLETED, false),
+            v2IntroSeen = prefs.getBoolean(KEY_V2_INTRO_SEEN, false),
+        )
 
     /**
      * Device locale's currency — only a fallback for the very first read, before
@@ -243,6 +251,12 @@ class SettingsStore(context: Context) {
     }
 
     /** Synchronous read for app-launch gating (before any flow is collected). */
+    /** Mark the 2.0 intro / what's-new as shown. */
+    fun setV2IntroSeen(seen: Boolean) {
+        prefs.edit().putBoolean(KEY_V2_INTRO_SEEN, seen).apply()
+        _onboarding.value = _onboarding.value.copy(v2IntroSeen = seen)
+    }
+
     fun hasCompletedOnboarding(): Boolean = prefs.getBoolean(KEY_ONBOARDING_COMPLETED, false)
 
     // Account display-name overrides — user can rename "••••9496" to "HDFC Credit" etc.
@@ -293,6 +307,21 @@ class SettingsStore(context: Context) {
         _lastBackupAt.value = epochMillis
     }
 
+    // Privacy & security toggles (SPEC §5.7 PRIV-5): AI parsing and pattern sharing.
+    private val privacySettings = PrivacySettings(object : BooleanPrefs {
+        override fun getBoolean(key: String, default: Boolean) = prefs.getBoolean(key, default)
+        override fun putBoolean(key: String, value: Boolean) { prefs.edit().putBoolean(key, value).apply() }
+    })
+    val privacy: StateFlow<PrivacyPrefs> = privacySettings.prefs
+
+    /** False = on-device patterns only; gates every AI call site via [AiConfigStore.isUsable]. */
+    fun aiParsingEnabled(): Boolean = privacySettings.aiParsingEnabled()
+    fun setAiParsingEnabled(enabled: Boolean) = privacySettings.setAiParsingEnabled(enabled)
+
+    /** False = never upload learned patterns to the shared library. */
+    fun sharePatternsEnabled(): Boolean = privacySettings.sharePatternsEnabled()
+    fun setSharePatternsEnabled(enabled: Boolean) = privacySettings.setSharePatternsEnabled(enabled)
+
     private companion object {
         const val KEY_THEME_MODE = "theme_mode"
         const val KEY_DYNAMIC_COLOR = "dynamic_color"
@@ -308,6 +337,7 @@ class SettingsStore(context: Context) {
         const val KEY_DETECTED_CURRENCY = "primary_currency_detected"
         const val KEY_LAST_APPLIED_CURRENCY = "primary_currency_last_applied"
         const val KEY_ONBOARDING_COMPLETED = "onboarding_completed"
+        const val KEY_V2_INTRO_SEEN = "v2_intro_seen"
         const val KEY_ACCT_NAME_PREFIX = "acct_name_"
         const val KEY_CYCLE_DAY_PREFIX = "cycle_day_"
     }
