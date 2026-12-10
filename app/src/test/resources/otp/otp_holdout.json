@@ -1,0 +1,1338 @@
+[
+ {
+  "id": "h-001",
+  "category": "bank",
+  "sender": "VM-HDFCBK-S",
+  "source": "SMS",
+  "body": "482913 is the OTP for login to HDFC Bank NetBanking. Valid for 10 mins. Do not share with anyone. -HDFC Bank",
+  "code": "482913"
+ },
+ {
+  "id": "h-002",
+  "category": "bank_card",
+  "sender": "VK-HDFCBK-S",
+  "source": "SMS",
+  "body": "OTP is 739204 for txn of INR 2,499.00 at AMAZON PAY on HDFC Bank Card ending 4821. Valid till 14:32. Do not share OTP with anyone. If not initiated by you call 18002586161",
+  "code": "739204"
+ },
+ {
+  "id": "h-003",
+  "category": "bank_card",
+  "sender": "AX-ICICIB-S",
+  "source": "SMS",
+  "body": "519375 is the OTP for transaction of INR 1,349.00 at SWIGGY on your ICICI Bank Credit Card XX3092. OTP is valid for 10 minutes. Do not share OTP with anyone, including bank staff.",
+  "code": "519375"
+ },
+ {
+  "id": "h-004",
+  "category": "bank",
+  "sender": "JM-ICICIT-S",
+  "source": "SMS",
+  "body": "Dear Customer, 628401 is your OTP for adding beneficiary RAHUL SHARMA on ICICI Bank iMobile. Valid for 15 mins. Never share it. Call 1800 1080 if not you.",
+  "code": "628401"
+ },
+ {
+  "id": "h-005",
+  "category": "bank",
+  "sender": "AD-SBIINB-S",
+  "source": "SMS",
+  "body": "Dear SBI User, your OTP for Online Transaction is 305872. Do not share this with anyone. OTP valid for 5 minutes. If not requested, call 1800 1234 -SBI",
+  "code": "305872"
+ },
+ {
+  "id": "h-006",
+  "category": "bank",
+  "sender": "VM-SBIOTP-S",
+  "source": "SMS",
+  "body": "OTP for SBI Internet Banking login is 904117 (valid 10 min). Never share your OTP, PIN or password with anyone. SBI never asks for it.",
+  "code": "904117"
+ },
+ {
+  "id": "h-007",
+  "category": "bank_card",
+  "sender": "AX-AXISBK-S",
+  "source": "SMS",
+  "body": "OTP for txn of INR 5,000.00 at FLIPKART on Axis Bank Card no. XX7710 is 271846. Valid for 10 mins. Do not disclose to anyone. Not you? Call 18604195555",
+  "code": "271846"
+ },
+ {
+  "id": "h-008",
+  "category": "bank",
+  "sender": "VK-AXISBK-S",
+  "source": "SMS",
+  "body": "Use 846201 as OTP to login to Axis Mobile. Do not share with anyone. Axis Bank",
+  "code": "846201"
+ },
+ {
+  "id": "h-009",
+  "category": "bank",
+  "sender": "BZ-KOTAKB-S",
+  "source": "SMS",
+  "body": "Your Kotak OTP is 157392. It is valid for 10 minutes. Do not share it with anyone, Kotak will never ask for it.",
+  "code": "157392"
+ },
+ {
+  "id": "h-010",
+  "category": "bank_card",
+  "sender": "VM-KOTAKB-S",
+  "source": "SMS",
+  "body": "Dear Customer, use OTP 663018 to authorise payment of Rs.799.00 to NETFLIX using Kotak Credit Card ending 5566. Valid till 21:45 on 04-Nov-26.",
+  "code": "663018"
+ },
+ {
+  "id": "h-011",
+  "category": "bank",
+  "sender": "VM-PNBSMS-S",
+  "source": "SMS",
+  "body": "Dear Customer, OTP for PNB ONE registration is 4417. Valid for 3 min. Do not share. -PNB",
+  "code": "4417"
+ },
+ {
+  "id": "h-012",
+  "category": "bank",
+  "sender": "AD-BOBTXN-S",
+  "source": "SMS",
+  "body": "123987 is OTP for your BoB World transaction of Rs 12,000.00 on 03-12-2026 at 11:08:45. Do not share with anyone. -Bank of Baroda",
+  "code": "123987"
+ },
+ {
+  "id": "h-013",
+  "category": "bank",
+  "sender": "VM-CANBNK-S",
+  "source": "SMS",
+  "body": "Dear Customer, OTP for Canara Bank ai1 login is 560934. Valid for 5 minutes. Please do not share. -Canara Bank",
+  "code": "560934"
+ },
+ {
+  "id": "h-014",
+  "category": "bank",
+  "sender": "JD-IDFCFB-S",
+  "source": "SMS",
+  "body": "Your OTP for IDFC FIRST Bank transaction of INR 3,250.00 at BIGBASKET is 392015. It is valid for 5 mins. Do not share it with anyone.",
+  "code": "392015"
+ },
+ {
+  "id": "h-015",
+  "category": "bank",
+  "sender": "AX-INDBNK-S",
+  "source": "SMS",
+  "body": "OTP for IndusInd Bank Credit Card ending 8802 transaction of INR 15,999 at MAKEMYTRIP is 714260. Valid for 10 mins. Never share OTP.",
+  "code": "714260"
+ },
+ {
+  "id": "h-016",
+  "category": "bank",
+  "sender": "VM-YESBNK-S",
+  "source": "SMS",
+  "body": "YES BANK: Your One Time Password (OTP) is 85023619 for login to YES ONLINE. Valid for 10 mins. Do not share it.",
+  "code": "85023619"
+ },
+ {
+  "id": "h-017",
+  "category": "bank",
+  "sender": "CP-FEDBNK-S",
+  "source": "SMS",
+  "body": "Dear Customer, 238476 is the OTP for your FedMobile registration. Do not disclose it to anyone. Federal Bank",
+  "code": "238476"
+ },
+ {
+  "id": "h-018",
+  "category": "bank",
+  "sender": "VM-AUBANK-S",
+  "source": "SMS",
+  "body": "Your AU Bank OTP is 906412. Valid for 10 minutes. Please don't share this OTP with anyone. AU Small Finance Bank",
+  "code": "906412"
+ },
+ {
+  "id": "h-019",
+  "category": "bank_card",
+  "sender": "AD-RBLBNK-S",
+  "source": "SMS",
+  "body": "OTP to complete transaction of Rs.2,100.00 at ZOMATO on your RBL Bank Credit Card XX4410 is 347821. Valid for 8 min.",
+  "code": "347821"
+ },
+ {
+  "id": "h-020",
+  "category": "bank",
+  "sender": "VM-HSBCIN-S",
+  "source": "SMS",
+  "body": "Your HSBC One Time Password is 5 4 1 9 0 3. Please do not share it with anyone. HSBC will never call to ask for this.",
+  "code": "541903"
+ },
+ {
+  "id": "h-021",
+  "category": "bank_card",
+  "sender": "JK-SCBANK-S",
+  "source": "SMS",
+  "body": "Your Standard Chartered OTP is 620498 for card ending 1177 transaction of INR 8,750.00 at UBER INDIA. Valid for 10 minutes.",
+  "code": "620498"
+ },
+ {
+  "id": "h-022",
+  "category": "bank",
+  "sender": "VM-CITIBK-S",
+  "source": "SMS",
+  "body": "Citi: 772315 is your One-Time Password for online banking. Don't share it, even with Citi staff. Valid for 10 min.",
+  "code": "772315"
+ },
+ {
+  "id": "h-023",
+  "category": "bank_card",
+  "sender": "AX-AMEXIN-S",
+  "source": "SMS",
+  "body": "American Express: Your OTP for INR 22,400.00 purchase at TANISHQ is 081569. Valid for 10 minutes. Do not share. Not you? Call 1800 419 1030.",
+  "code": "081569"
+ },
+ {
+  "id": "h-024",
+  "category": "bank_card",
+  "sender": "VM-HDFCBK-S",
+  "source": "SMS",
+  "body": "Dear Cardmember, OTP for HDFC Bank Credit Card ending 9031 PIN change request is 2836. Valid till 18:20. Do not share with anyone.",
+  "code": "2836"
+ },
+ {
+  "id": "h-025",
+  "category": "bank",
+  "sender": "VK-ICICIB-S",
+  "source": "SMS",
+  "body": "Your OTP for ICICI Bank NetBanking is 482-913. Do not share it with anyone. Valid for 10 minutes.",
+  "code": "482913"
+ },
+ {
+  "id": "h-026",
+  "category": "bank",
+  "sender": "AD-SBICRD-S",
+  "source": "SMS",
+  "body": "OTP is 691 240 for SBI Card transaction of Rs.1,899.00 at MYNTRA on 09/12/26. Do not share with anyone.",
+  "code": "691240"
+ },
+ {
+  "id": "h-027",
+  "category": "bank_card",
+  "sender": "VM-HDFCBK-S",
+  "source": "SMS",
+  "body": "Txn of Rs.450.00 at IRCTC on HDFC Bank Card x2210. Enter code 317 604 to authorise. Valid 10 min. Call 18002586161 if not you.",
+  "code": "317604"
+ },
+ {
+  "id": "h-028",
+  "category": "bank",
+  "sender": "BP-ADCBIB-S",
+  "source": "SMS",
+  "body": "Your verification code is 0942. Use it to confirm the change of your registered mobile number with Axis Bank.",
+  "code": "0942"
+ },
+ {
+  "id": "h-029",
+  "category": "upi",
+  "sender": "VM-PHONEP-S",
+  "source": "SMS",
+  "body": "Your PhonePe login code is 453291. Do not share this with anyone. PhonePe never asks for OTP. Hash: aB3xK9",
+  "code": "453291"
+ },
+ {
+  "id": "h-030",
+  "category": "upi",
+  "sender": "com.phonepe.app",
+  "source": "com.phonepe.app",
+  "body": "Use 817253 to verify your mobile number on PhonePe. It expires in 10 minutes.",
+  "code": "817253"
+ },
+ {
+  "id": "h-031",
+  "category": "upi",
+  "sender": "JX-GPAY-S",
+  "source": "SMS",
+  "body": "G-526419 is your Google Pay verification code.",
+  "code": "526419"
+ },
+ {
+  "id": "h-032",
+  "category": "upi",
+  "sender": "AX-PYTM-S",
+  "source": "SMS",
+  "body": "891207 is your Paytm verification code. DO NOT SHARE this code with anyone. Paytm never calls to ask for it.",
+  "code": "891207"
+ },
+ {
+  "id": "h-033",
+  "category": "upi",
+  "sender": "VM-PAYTMB-S",
+  "source": "SMS",
+  "body": "Use OTP 6034 to login to Paytm Payments Bank. Valid for 5 min.",
+  "code": "6034"
+ },
+ {
+  "id": "h-034",
+  "category": "upi",
+  "sender": "JD-BHIMUP-S",
+  "source": "SMS",
+  "body": "Your BHIM UPI OTP is 735108 for device binding. Do not share. Valid for 10 min. -NPCI",
+  "code": "735108"
+ },
+ {
+  "id": "h-035",
+  "category": "upi",
+  "sender": "AD-CREDIN-S",
+  "source": "SMS",
+  "body": "<#> 408317 is your CRED verification code. Never share it. kP2Lq8mZ9aX",
+  "code": "408317"
+ },
+ {
+  "id": "h-036",
+  "category": "upi",
+  "sender": "VM-AMZPAY-S",
+  "source": "SMS",
+  "body": "Amazon Pay: use OTP 259163 to add Rs.5,000.00 to your balance. Do not share it with anyone.",
+  "code": "259163"
+ },
+ {
+  "id": "h-037",
+  "category": "upi",
+  "sender": "JM-MOBIKW-S",
+  "source": "SMS",
+  "body": "Your MobiKwik OTP is 14852. It is valid for 10 minutes. Never share it with anyone.",
+  "code": "14852"
+ },
+ {
+  "id": "h-038",
+  "category": "upi",
+  "sender": "VM-UPIOTP-S",
+  "source": "SMS",
+  "body": "Please enter OTP 629874 to set your UPI PIN for account XXXXXX3321. This OTP is valid for 5 mins.",
+  "code": "629874"
+ },
+ {
+  "id": "h-039",
+  "category": "ecom",
+  "sender": "JD-AMAZON-S",
+  "source": "SMS",
+  "body": "<#> 417836 is your Amazon OTP. Do not share it with anyone. Amazon will never call you to verify. 9HbzgGvfOlr",
+  "code": "417836"
+ },
+ {
+  "id": "h-040",
+  "category": "ecom",
+  "sender": "AD-AMAZON-S",
+  "source": "SMS",
+  "body": "Your Amazon delivery OTP is 6291. Share it with the delivery agent only on delivery of your order.",
+  "code": "6291"
+ },
+ {
+  "id": "h-041",
+  "category": "ecom",
+  "sender": "VM-FLPKRT-S",
+  "source": "SMS",
+  "body": "Use 502947 as your Flipkart login OTP. Valid for 10 mins. DO NOT share with anyone.",
+  "code": "502947"
+ },
+ {
+  "id": "h-042",
+  "category": "ecom",
+  "sender": "AX-SWIGGY-S",
+  "source": "SMS",
+  "body": "<#> 3852 is your Swiggy OTP. Do not share it with anyone. Hash: Q7wR2tYuI0P",
+  "code": "3852"
+ },
+ {
+  "id": "h-043",
+  "category": "ecom",
+  "sender": "JD-ZOMATO-S",
+  "source": "SMS",
+  "body": "Your OTP for Zomato is 91735. Valid for 10 minutes. Please do not share this with anyone.",
+  "code": "91735"
+ },
+ {
+  "id": "h-044",
+  "category": "ecom",
+  "sender": "VM-ZEPTOO-S",
+  "source": "SMS",
+  "body": "Zepto: 8476 is your OTP to login. It expires in 5 minutes.",
+  "code": "8476"
+ },
+ {
+  "id": "h-045",
+  "category": "ecom",
+  "sender": "BZ-BLINKT-S",
+  "source": "SMS",
+  "body": "Blinkit OTP: 238914. Please do not share it with anyone.",
+  "code": "238914"
+ },
+ {
+  "id": "h-046",
+  "category": "ecom",
+  "sender": "AD-MYNTRA-S",
+  "source": "SMS",
+  "body": "Your Myntra OTP is 704512. Valid for 10 minutes. Happy shopping!",
+  "code": "704512"
+ },
+ {
+  "id": "h-047",
+  "category": "ecom",
+  "sender": "VM-MEESHO-S",
+  "source": "SMS",
+  "body": "<#> 194036 is your Meesho verification OTP. Do not share with anyone. mBj7u8Hh2Qd",
+  "code": "194036"
+ },
+ {
+  "id": "h-048",
+  "category": "ecom",
+  "sender": "VK-UBERIN-S",
+  "source": "SMS",
+  "body": "Your Uber code is 4471. Never share this code. Reply STOP to opt out.",
+  "code": "4471"
+ },
+ {
+  "id": "h-049",
+  "category": "ecom",
+  "sender": "VM-OLACAB-S",
+  "source": "SMS",
+  "body": "Ola: Your ride OTP is 5902. Share it with your driver Suresh (KA01AB1234) only when you board.",
+  "code": "5902"
+ },
+ {
+  "id": "h-050",
+  "category": "ecom",
+  "sender": "AX-RAPIDO-S",
+  "source": "SMS",
+  "body": "Use 7316 as your Rapido ride OTP. Captain Imran is arriving in 3 mins.",
+  "code": "7316"
+ },
+ {
+  "id": "h-051",
+  "category": "ecom",
+  "sender": "VM-DUNZOO-S",
+  "source": "SMS",
+  "body": "Dunzo: 665218 is your one time password. Do not share it.",
+  "code": "665218"
+ },
+ {
+  "id": "h-052",
+  "category": "ecom",
+  "sender": "AD-NYKAAI-S",
+  "source": "SMS",
+  "body": "Your Nykaa OTP is 840273. Valid for 15 minutes. Do not share.",
+  "code": "840273"
+ },
+ {
+  "id": "h-053",
+  "category": "govt",
+  "sender": "VM-UIDAIM-S",
+  "source": "SMS",
+  "body": "OTP for Aadhaar XXXX XXXX 4821 authentication is 593026. Valid for 10 minutes. Do not share with anyone. -UIDAI",
+  "code": "593026"
+ },
+ {
+  "id": "h-054",
+  "category": "govt",
+  "sender": "AX-UIDAIO-S",
+  "source": "SMS",
+  "body": "Your OTP for Aadhaar download is 118742. OTP is valid for 10 mins. UIDAI",
+  "code": "118742"
+ },
+ {
+  "id": "h-055",
+  "category": "govt",
+  "sender": "VM-DGLOCK-S",
+  "source": "SMS",
+  "body": "OTP to sign in to DigiLocker is 261839. Valid for 10 minutes. Do not share with anyone. - DigiLocker, MeitY",
+  "code": "261839"
+ },
+ {
+  "id": "h-056",
+  "category": "govt",
+  "sender": "VM-ITDEPT-S",
+  "source": "SMS",
+  "body": "Use OTP 927450 to e-verify your Income Tax Return for AY 2026-27. Valid for 15 mins. -Income Tax Department",
+  "code": "927450"
+ },
+ {
+  "id": "h-057",
+  "category": "govt",
+  "sender": "AD-EPFOHO-S",
+  "source": "SMS",
+  "body": "UAN OTP: 380517 for login to EPFO Member Portal. Do not share. Valid for 5 min. -EPFO",
+  "code": "380517"
+ },
+ {
+  "id": "h-058",
+  "category": "govt",
+  "sender": "VM-COWINN-S",
+  "source": "SMS",
+  "body": "Your OTP to access CoWIN is 7120. It will be valid for 3 minutes. CoWIN",
+  "code": "7120"
+ },
+ {
+  "id": "h-059",
+  "category": "govt",
+  "sender": "AX-PSPORT-S",
+  "source": "SMS",
+  "body": "Passport Seva: OTP 456982 for appointment verification, File No. DL1075xxxx2026. Valid 10 min.",
+  "code": "456982"
+ },
+ {
+  "id": "h-060",
+  "category": "govt",
+  "sender": "VM-PARIVN-S",
+  "source": "SMS",
+  "body": "Parivahan Sewa: OTP for Driving Licence application is 638142. Valid for 10 minutes. Do not share.",
+  "code": "638142"
+ },
+ {
+  "id": "h-061",
+  "category": "govt",
+  "sender": "JD-GSTNIN-S",
+  "source": "SMS",
+  "body": "GST Portal: 70641928 is your OTP for login. Valid for 10 mins. Do not share. GSTN",
+  "code": "70641928"
+ },
+ {
+  "id": "h-062",
+  "category": "broker",
+  "sender": "VM-ZERODH-S",
+  "source": "SMS",
+  "body": "Your Kite login OTP is 483920. Do not share it with anyone. -Zerodha",
+  "code": "483920"
+ },
+ {
+  "id": "h-063",
+  "category": "broker",
+  "sender": "AD-GROWWZ-S",
+  "source": "SMS",
+  "body": "<#> Groww: 215693 is your OTP to login. Valid for 10 minutes. xP9mK2rTq1B",
+  "code": "215693"
+ },
+ {
+  "id": "h-064",
+  "category": "insurance",
+  "sender": "VM-LICIND-S",
+  "source": "SMS",
+  "body": "Dear Policyholder, OTP for LIC Customer Portal login is 540372. Valid for 10 mins. Do not share. -LIC of India",
+  "code": "540372"
+ },
+ {
+  "id": "h-065",
+  "category": "telecom",
+  "sender": "AX-JIOINF-S",
+  "source": "SMS",
+  "body": "Your Jio OTP is 825164. Do not share this with anyone. Valid for 10 minutes. Call 199 for assistance.",
+  "code": "825164"
+ },
+ {
+  "id": "h-066",
+  "category": "telecom",
+  "sender": "VK-AIRTEL-S",
+  "source": "SMS",
+  "body": "Airtel Thanks: 307481 is your OTP for login. Do not share it with anyone. Valid for 5 mins.",
+  "code": "307481"
+ },
+ {
+  "id": "h-067",
+  "category": "telecom",
+  "sender": "VM-VIINFO-S",
+  "source": "SMS",
+  "body": "Vi: Use OTP 6820 to login to Vi App. Valid for 10 mins. Pls do not share.",
+  "code": "6820"
+ },
+ {
+  "id": "h-068",
+  "category": "intl",
+  "sender": "Google",
+  "source": "SMS",
+  "body": "G-482913 is your Google verification code.",
+  "code": "482913"
+ },
+ {
+  "id": "h-069",
+  "category": "intl",
+  "sender": "Google",
+  "source": "SMS",
+  "body": "Your Google verification code is 193 782. Don't share it with anyone.",
+  "code": "193782"
+ },
+ {
+  "id": "h-070",
+  "category": "intl",
+  "sender": "Microsoft",
+  "source": "SMS",
+  "body": "Use 5821047 as Microsoft account security code.",
+  "code": "5821047"
+ },
+ {
+  "id": "h-071",
+  "category": "intl",
+  "sender": "Microsoft",
+  "source": "SMS",
+  "body": "Your single-use code is 3094. Only enter this code on the official website or app. Don't share it with anyone.",
+  "code": "3094"
+ },
+ {
+  "id": "h-072",
+  "category": "intl",
+  "sender": "Apple",
+  "source": "SMS",
+  "body": "Your Apple ID Code is: 748201. Don't share it with anyone.",
+  "code": "748201"
+ },
+ {
+  "id": "h-073",
+  "category": "intl",
+  "sender": "+14155550142",
+  "source": "SMS",
+  "body": "Your WhatsApp code: 284-619\n\nDon't share this code with others\n\n4sgLq1p5sV6",
+  "code": "284619"
+ },
+ {
+  "id": "h-074",
+  "category": "intl",
+  "sender": "+447700900123",
+  "source": "SMS",
+  "body": "Telegram code: 71846. You can also tap on this link to log in: https://t.me/login/71846\n\nDo NOT give this code to anyone, even if they say they are from Telegram!",
+  "code": "71846"
+ },
+ {
+  "id": "h-075",
+  "category": "intl",
+  "sender": "32665",
+  "source": "SMS",
+  "body": "568903 is your Facebook confirmation code",
+  "code": "568903"
+ },
+ {
+  "id": "h-076",
+  "category": "intl",
+  "sender": "32665",
+  "source": "SMS",
+  "body": "Use 41827593 to confirm your Instagram account. Do not share it with anyone.",
+  "code": "41827593"
+ },
+ {
+  "id": "h-077",
+  "category": "intl",
+  "sender": "PayPal",
+  "source": "SMS",
+  "body": "PayPal: Your security code is 903856. It expires in 10 minutes. Don't share this code with anyone.",
+  "code": "903856"
+ },
+ {
+  "id": "h-078",
+  "category": "intl",
+  "sender": "Netflix",
+  "source": "SMS",
+  "body": "Netflix: Your sign-in code is 6125. It expires in 15 minutes. Do not share this code.",
+  "code": "6125"
+ },
+ {
+  "id": "h-079",
+  "category": "intl",
+  "sender": "Amazon",
+  "source": "SMS",
+  "body": "Your Amazon OTP is 392184. Don't share your OTP with anyone.",
+  "code": "392184"
+ },
+ {
+  "id": "h-080",
+  "category": "intl",
+  "sender": "Uber",
+  "source": "SMS",
+  "body": "Your Uber verification code is 8036.",
+  "code": "8036"
+ },
+ {
+  "id": "h-081",
+  "category": "intl",
+  "sender": "Discord",
+  "source": "SMS",
+  "body": "Your Discord security code is 290418",
+  "code": "290418"
+ },
+ {
+  "id": "h-082",
+  "category": "intl",
+  "sender": "Steam",
+  "source": "SMS",
+  "body": "Your Steam Guard code is K7RT2",
+  "code": "K7RT2"
+ },
+ {
+  "id": "h-083",
+  "category": "intl",
+  "sender": "LinkedIn",
+  "source": "SMS",
+  "body": "Your LinkedIn verification code is 637201. Use it to sign in. This code expires in 10 minutes.",
+  "code": "637201"
+ },
+ {
+  "id": "h-084",
+  "category": "intl",
+  "sender": "BARCLAYS",
+  "source": "SMS",
+  "body": "Barclays: Use one-time passcode 52810937 to confirm your online payment of GBP 84.20 to ASOS. Never share this code.",
+  "code": "52810937"
+ },
+ {
+  "id": "h-085",
+  "category": "intl",
+  "sender": "CHASE",
+  "source": "SMS",
+  "body": "Chase: Your one-time code is 849327. Never share this code. We will never call to ask for it. Reply STOP to opt out.",
+  "code": "849327"
+ },
+ {
+  "id": "h-086",
+  "category": "hindi",
+  "sender": "VM-HDFCBK-S",
+  "source": "SMS",
+  "body": "आपका HDFC बैंक नेटबैंकिंग का OTP 629481 है। कृपया इसे किसी के साथ साझा न करें। 10 मिनट के लिए मान्य।",
+  "code": "629481"
+ },
+ {
+  "id": "h-087",
+  "category": "hindi",
+  "sender": "AD-SBIINB-S",
+  "source": "SMS",
+  "body": "प्रिय ग्राहक, आपके ऑनलाइन लेनदेन के लिए OTP 405137 है। इसे किसी को न बताएं। -SBI",
+  "code": "405137"
+ },
+ {
+  "id": "h-088",
+  "category": "hindi",
+  "sender": "JD-AMAZON-S",
+  "source": "SMS",
+  "body": "आपका अमेज़न ओटीपी ८४२१९६ है। इसे किसी के साथ साझा न करें।",
+  "code": "842196"
+ },
+ {
+  "id": "h-089",
+  "category": "hindi",
+  "sender": "VM-UIDAIM-S",
+  "source": "SMS",
+  "body": "आपके आधार प्रमाणीकरण के लिए वन टाइम पासवर्ड ७३०५२८ है। यह 10 मिनट तक मान्य है। -UIDAI",
+  "code": "730528"
+ },
+ {
+  "id": "h-090",
+  "category": "hindi",
+  "sender": "VK-AIRTEL-S",
+  "source": "SMS",
+  "body": "एयरटेल: आपका वेरिफिकेशन कोड 5173 है। इसे किसी को न दें।",
+  "code": "5173"
+ },
+ {
+  "id": "h-091",
+  "category": "hindi",
+  "sender": "AX-PYTM-S",
+  "source": "SMS",
+  "body": "Paytm पर लॉगिन के लिए आपका कोड ९१४०३७ है। किसी से शेयर न करें।",
+  "code": "914037"
+ },
+ {
+  "id": "h-092",
+  "category": "hinglish",
+  "sender": "AX-SWIGGY-S",
+  "source": "SMS",
+  "body": "Aapka Swiggy OTP hai 7284. Ise kisi ke saath share na karein.",
+  "code": "7284"
+ },
+ {
+  "id": "h-093",
+  "category": "hinglish",
+  "sender": "VM-ICICIB-S",
+  "source": "SMS",
+  "body": "Aapka ICICI Bank OTP 351902 hai. Kripya ise kisi ko na bataiye. 10 minute tak valid.",
+  "code": "351902"
+ },
+ {
+  "id": "h-094",
+  "category": "hinglish",
+  "sender": "JD-FLPKRT-S",
+  "source": "SMS",
+  "body": "Flipkart order ke liye aapka OTP 6038 hai. Delivery boy ko hi batayein.",
+  "code": "6038"
+ },
+ {
+  "id": "h-095",
+  "category": "hinglish",
+  "sender": "AD-KOTAKB-S",
+  "source": "SMS",
+  "body": "Aapka Kotak ka one time password 874410 hai. Isse kisi se share mat karna, bank kabhi nahi poochta.",
+  "code": "874410"
+ },
+ {
+  "id": "h-096",
+  "category": "hinglish",
+  "sender": "VM-HDFCBK-S",
+  "source": "SMS",
+  "body": "Rs.3,200.00 ke transaction ke liye OTP 190264 hai, HDFC Bank card ending 2290 par. Kisi ko na batayein.",
+  "code": "190264"
+ },
+ {
+  "id": "h-097",
+  "category": "hinglish",
+  "sender": "VM-JIOINF-S",
+  "source": "SMS",
+  "body": "Aapka Jio verification code 417925 hai. Ise kisi ke saath share na karein.",
+  "code": "417925"
+ },
+ {
+  "id": "h-098",
+  "category": "hindi",
+  "sender": "VM-ZOMATO-S",
+  "source": "SMS",
+  "body": "ज़ोमैटो: आपका OTP 58203 है। कृपया किसी को न बताएं।",
+  "code": "58203"
+ },
+ {
+  "id": "h-099",
+  "category": "hindi",
+  "sender": "VM-EPFOHO-S",
+  "source": "SMS",
+  "body": "आपके UAN पोर्टल लॉगिन के लिए OTP 284615 है। 5 मिनट के लिए मान्य। -EPFO",
+  "code": "284615"
+ },
+ {
+  "id": "h-100",
+  "category": "hinglish",
+  "sender": "JD-PAYTMB-S",
+  "source": "SMS",
+  "body": "Dear customer, Paytm app login ke liye code 603918 use karein. Iska validity 10 min hai.",
+  "code": "603918"
+ },
+ {
+  "id": "h-101",
+  "category": "alnum",
+  "sender": "VM-HDFCBK-S",
+  "source": "SMS",
+  "body": "Your HDFC Bank NetSafe verification code is A7K9Q2. Use it within 5 minutes.",
+  "code": "A7K9Q2"
+ },
+ {
+  "id": "h-102",
+  "category": "alnum",
+  "sender": "AD-ITDEPT-S",
+  "source": "SMS",
+  "body": "Your e-filing transaction ID code is X4TN82 for password reset. Valid 10 min.",
+  "code": "X4TN82"
+ },
+ {
+  "id": "h-103",
+  "category": "alnum",
+  "sender": "Github",
+  "source": "SMS",
+  "body": "Your GitHub launch code is 4F2A9C",
+  "code": "4F2A9C"
+ },
+ {
+  "id": "h-104",
+  "category": "gmail",
+  "sender": "com.google.android.gm",
+  "source": "com.google.android.gm",
+  "body": "Amazon.in: Your verification code\nAmazon.in Hello, To verify your identity, please use the following One Time Password (OTP): 482913. Do not share this OTP with anyone.",
+  "code": "482913"
+ },
+ {
+  "id": "h-105",
+  "category": "gmail",
+  "sender": "com.google.android.gm",
+  "source": "com.google.android.gm",
+  "body": "Your Microsoft account security code\nSecurity code: 5702138. Use this code to sign in to your account; it expires in 15 minutes.",
+  "code": "5702138"
+ },
+ {
+  "id": "h-106",
+  "category": "gmail",
+  "sender": "com.google.android.gm",
+  "source": "com.google.android.gm",
+  "body": "HDFC Bank NetBanking OTP\nDear Customer, Your OTP for NetBanking login is 906123. This OTP is valid for 10 minutes. Never share.",
+  "code": "906123"
+ },
+ {
+  "id": "h-107",
+  "category": "gmail",
+  "sender": "com.google.android.gm",
+  "source": "com.google.android.gm",
+  "body": "Your Swiggy login code\n746 391 is your one-time code to sign in. If you didn't request this, ignore this email.",
+  "code": "746391"
+ },
+ {
+  "id": "h-108",
+  "category": "app",
+  "sender": "com.whatsapp",
+  "source": "com.whatsapp",
+  "body": "Your WhatsApp code is 619-482 but you can simply tap on this link to verify your device",
+  "code": "619482"
+ },
+ {
+  "id": "h-109",
+  "category": "neg_debit",
+  "sender": "VM-HDFCBK-S",
+  "source": "SMS",
+  "body": "Rs.1,249.00 debited from a/c XX4821 on 04-12-26 to VPA swiggy@icici (UPI Ref No. 634218907452). Avl Bal: Rs.24,310.55. Not you? Call 18002586161 -HDFC Bank",
+  "code": null
+ },
+ {
+  "id": "h-110",
+  "category": "neg_credit",
+  "sender": "AD-SBIINB-S",
+  "source": "SMS",
+  "body": "Dear Customer, your A/c X3092 is credited by Rs.50,000.00 on 05Dec26 by transfer from RAHUL SHARMA Ref No 3398217465. -SBI",
+  "code": null
+ },
+ {
+  "id": "h-111",
+  "category": "neg_debit",
+  "sender": "VM-ICICIB-S",
+  "source": "SMS",
+  "body": "ICICI Bank Acct XX3092 debited for Rs 820.00 on 06-Dec-26; UPI:634109228871. Call 18002662 for dispute or SMS BLOCK 3092 to 9215676766.",
+  "code": null
+ },
+ {
+  "id": "h-112",
+  "category": "neg_debit",
+  "sender": "VM-AXISBK-S",
+  "source": "SMS",
+  "body": "INR 3,499.00 debited from A/c no. XX7710 on 07-12-26 14:22:09 at AMAZON PAY. Bal INR 18,402.10. Don't share your OTP/PIN with anyone. Axis Bank",
+  "code": null
+ },
+ {
+  "id": "h-113",
+  "category": "neg_card",
+  "sender": "VK-HDFCBK-S",
+  "source": "SMS",
+  "body": "Spent Rs.2,199.00 On HDFC Bank Card 9031 At ZOMATO On 2026-12-03:19:44:12. Not You? To Block & Reissue Call 18002586161",
+  "code": null
+ },
+ {
+  "id": "h-114",
+  "category": "neg_boiler",
+  "sender": "VM-KOTAKB-S",
+  "source": "SMS",
+  "body": "Rs.500.00 sent from Kotak Bank AC X5566 to rohan@okaxis on 08-12-26. UPI Ref 634555120398. Never share your OTP, PIN or CVV with anyone, including bank staff.",
+  "code": null
+ },
+ {
+  "id": "h-115",
+  "category": "neg_bal",
+  "sender": "AX-PNBSMS-S",
+  "source": "SMS",
+  "body": "A/c XX8812 Bal Rs.12,904.33 as on 09-12-2026 10:15. Use PNB ONE for banking. Never share OTP.",
+  "code": null
+ },
+ {
+  "id": "h-116",
+  "category": "neg_cardbill",
+  "sender": "VM-HDFCBK-S",
+  "source": "SMS",
+  "body": "Payment of Rs.14,820.00 is due on 18-DEC-26 for your HDFC Bank Credit Card ending 4410. Minimum due Rs.741.00. Pay via NetBanking or UPI. Ignore if paid.",
+  "code": null
+ },
+ {
+  "id": "h-117",
+  "category": "neg_cardbill",
+  "sender": "AD-ICICIB-S",
+  "source": "SMS",
+  "body": "Your ICICI Bank Credit Card XX3092 statement dated 02-Dec-26 is generated. Total Amt Due Rs.8,430.00, Min Due Rs.500.00, Due Date 20-Dec-26.",
+  "code": null
+ },
+ {
+  "id": "h-118",
+  "category": "neg_cardbill",
+  "sender": "VM-SBICRD-S",
+  "source": "SMS",
+  "body": "Dear Cardholder, total amount due Rs 23,110.00 for SBI Card ending 7721 payable by 23-Dec-26. Pay 120401 minimum to avoid late fee.",
+  "code": null
+ },
+ {
+  "id": "h-119",
+  "category": "neg_notice",
+  "sender": "VM-HDFCBK-S",
+  "source": "SMS",
+  "body": "OTP has been sent to your registered mobile number XXXXXX1234 for the transaction. Please enter it on the merchant page to proceed. -HDFC Bank",
+  "code": null
+ },
+ {
+  "id": "h-120",
+  "category": "neg_notice",
+  "sender": "AX-AXISBK-S",
+  "source": "SMS",
+  "body": "An OTP has been sent to your mobile ending 8821. If you did not request it, call 1860 419 5555 immediately.",
+  "code": null
+ },
+ {
+  "id": "h-121",
+  "category": "neg_alert",
+  "sender": "VM-SBIINB-S",
+  "source": "SMS",
+  "body": "Alert: Incorrect OTP was entered 3 times for your SBI online transaction on 10-12-26. Your transaction has been declined. Call 1800 1234 if not you.",
+  "code": null
+ },
+ {
+  "id": "h-122",
+  "category": "neg_alert",
+  "sender": "AD-ICICIB-S",
+  "source": "SMS",
+  "body": "Your OTP was used to log in to iMobile on 09-Dec-26 at 21:14. If you didn't do this, call 1800 1080 now.",
+  "code": null
+ },
+ {
+  "id": "h-123",
+  "category": "neg_alert",
+  "sender": "JD-AMAZON-S",
+  "source": "SMS",
+  "body": "Your OTP has expired. Please request a new OTP to continue with your Amazon sign in.",
+  "code": null
+ },
+ {
+  "id": "h-124",
+  "category": "neg_promo",
+  "sender": "JD-AMAZON-S",
+  "source": "SMS",
+  "body": "Big Billion Sale! Get 20% off with code SAVE2026 on orders above Rs.1,999. Valid till 15 Dec. Shop now: amzn.in/d/8Xk2Lp",
+  "code": null
+ },
+ {
+  "id": "h-125",
+  "category": "neg_promo",
+  "sender": "AD-SWIGGY-S",
+  "source": "SMS",
+  "body": "Craving? Use code WELCOME50 for 50% off up to Rs.100 on your next order. T&C apply. Order now on Swiggy.",
+  "code": null
+ },
+ {
+  "id": "h-126",
+  "category": "neg_promo",
+  "sender": "VM-ZOMATO-S",
+  "source": "SMS",
+  "body": "Flat Rs.150 off! Use promo code ZOMGOLD150 on Zomato. Min order Rs.399. Valid 3 days. Expires 12/12/26",
+  "code": null
+ },
+ {
+  "id": "h-127",
+  "category": "neg_promo",
+  "sender": "VK-MYNTRA-S",
+  "source": "SMS",
+  "body": "Your coupon 884217 worth Rs.300 is waiting! Apply at checkout on Myntra. Valid till 31 Dec 2026.",
+  "code": null
+ },
+ {
+  "id": "h-128",
+  "category": "neg_order",
+  "sender": "JD-AMAZON-S",
+  "source": "SMS",
+  "body": "Your order #407-2284193-5530712 has been shipped. Arriving 12 Dec by 9 PM. Track: amzn.in/t/k8Pq",
+  "code": null
+ },
+ {
+  "id": "h-129",
+  "category": "neg_order",
+  "sender": "VM-FLPKRT-S",
+  "source": "SMS",
+  "body": "Your Flipkart order OD330218475920161000 for Realme Buds is out for delivery today. Delivery by 8 PM.",
+  "code": null
+ },
+ {
+  "id": "h-130",
+  "category": "neg_pnr",
+  "sender": "VM-IRCTCI-S",
+  "source": "SMS",
+  "body": "PNR: 4521839076, Train 12951 MUMBAI RAJDHANI, 14-12-2026, SL, 3A, Dep 16:55, Fare Rs.2,445. Charting at 11:00. Happy Journey! -IRCTC",
+  "code": null
+ },
+ {
+  "id": "h-131",
+  "category": "neg_booking",
+  "sender": "AD-REDBUS-S",
+  "source": "SMS",
+  "body": "Your redBus ticket TIN 8GH3K29L is confirmed. Bangalore to Chennai, 15 Dec 22:30. Seat 14. Boarding: Silk Board, Contact 9876500123.",
+  "code": null
+ },
+ {
+  "id": "h-132",
+  "category": "neg_track",
+  "sender": "VM-DELHVY-S",
+  "source": "SMS",
+  "body": "Delhivery: Your shipment AWB 1458922017339 is out for delivery. Agent Mohan: 9810012345. Delivery today by 6 PM.",
+  "code": null
+ },
+ {
+  "id": "h-133",
+  "category": "neg_complaint",
+  "sender": "VM-JIOINF-S",
+  "source": "SMS",
+  "body": "Your complaint no. 2026120998123 has been registered. Our team will resolve it in 48 hrs. Reference ID 784512.",
+  "code": null
+ },
+ {
+  "id": "h-134",
+  "category": "neg_recharge",
+  "sender": "AX-JIOINF-S",
+  "source": "SMS",
+  "body": "Recharge of Rs.299 successful for 9876543210. Validity 28 days till 07-Jan-27. Txn ID 3012458796. Thank you for choosing Jio.",
+  "code": null
+ },
+ {
+  "id": "h-135",
+  "category": "neg_recharge",
+  "sender": "VK-AIRTEL-S",
+  "source": "SMS",
+  "body": "Airtel: Rs.249 recharge done for 98765xxxx0. 1.5GB/day, 28 days. Balance Rs.0.00. Order ID AP18022941",
+  "code": null
+ },
+ {
+  "id": "h-136",
+  "category": "neg_recharge",
+  "sender": "VM-VIINFO-S",
+  "source": "SMS",
+  "body": "Vi: Recharge of Rs.199 on 9810xxxx45 successful. Plan valid till 05-Jan-27. Ref 5527318904.",
+  "code": null
+ },
+ {
+  "id": "h-137",
+  "category": "neg_chat",
+  "sender": "+919810123456",
+  "source": "SMS",
+  "body": "Hey are you free tomorrow at 6? Meet me near gate 4, my number is 98101 23456. Call me on 9876543210 if you can't find it",
+  "code": null
+ },
+ {
+  "id": "h-138",
+  "category": "neg_chat",
+  "sender": "+919822334455",
+  "source": "SMS",
+  "body": "Bhai flat ka address: B-402, Sunrise Heights, Sector 62, Noida 201301. Rent 18500 aur deposit 55000 hai.",
+  "code": null
+ },
+ {
+  "id": "h-139",
+  "category": "neg_chat",
+  "sender": "+918800112233",
+  "source": "SMS",
+  "body": "Amma, I reached. Room number is 3047, reception said checkout is at 12. Will call at 9:30 pm",
+  "code": null
+ },
+ {
+  "id": "h-140",
+  "category": "neg_chat",
+  "sender": "+917042998811",
+  "source": "SMS",
+  "body": "Send me the 4 digit code from the lock, I think it was 5912 or 5921? Dad forgot",
+  "code": null
+ },
+ {
+  "id": "h-141",
+  "category": "neg_emi",
+  "sender": "VM-BAJAJF-S",
+  "source": "SMS",
+  "body": "Dear Customer, your EMI of Rs.4,250 for Loan A/c 5801234567 is due on 05-Dec-26. Keep sufficient balance. Ignore if paid. -Bajaj Finance",
+  "code": null
+ },
+ {
+  "id": "h-142",
+  "category": "neg_emi",
+  "sender": "AD-HDFCBK-S",
+  "source": "SMS",
+  "body": "Your EMI of Rs.12,480.00 for Loan No. 9821764 is overdue by 3 days. Pay now to avoid charges of Rs.590. -HDFC Bank",
+  "code": null
+ },
+ {
+  "id": "h-143",
+  "category": "neg_flight",
+  "sender": "AD-INDIGO-S",
+  "source": "SMS",
+  "body": "IndiGo: Booking confirmed! PNR XK9T2R, 6E 2134 DEL-BLR 16-Dec-26 07:25 dep. Web check-in opens 48 hrs prior. Gate details 90 mins before.",
+  "code": null
+ },
+ {
+  "id": "h-144",
+  "category": "neg_flight",
+  "sender": "VM-AIRIND-S",
+  "source": "SMS",
+  "body": "Air India: PNR 7HJ29K confirmed for AI 505 BOM-DEL on 18 Dec 2026 at 18:40. Ticket no. 098 4412876503. Baggage 25kg.",
+  "code": null
+ },
+ {
+  "id": "h-145",
+  "category": "neg_dialin",
+  "sender": "com.google.android.gm",
+  "source": "com.google.android.gm",
+  "body": "Invitation: Weekly sync @ Tue Dec 15, 11am (IST)\nJoin by phone: +91 22 4811 0000 PIN: 482 913 551#. Meeting ID 214 903 7745",
+  "code": null
+ },
+ {
+  "id": "h-146",
+  "category": "neg_dialin",
+  "sender": "us.zoom.videomeetings",
+  "source": "us.zoom.videomeetings",
+  "body": "Zoom meeting starting: Product review. Meeting ID: 8421 3390 177, Passcode: 902318. Join now.",
+  "code": null
+ },
+ {
+  "id": "h-147",
+  "category": "neg_boiler",
+  "sender": "VM-SBIINB-S",
+  "source": "SMS",
+  "body": "Dear Customer, SBI never asks for your OTP, PIN, CVV or password over call/SMS/email. Beware of fraud. Report cyber fraud on 1930. -SBI",
+  "code": null
+ },
+ {
+  "id": "h-148",
+  "category": "neg_boiler",
+  "sender": "VM-ICICIB-S",
+  "source": "SMS",
+  "body": "Fraud alert! Do not share your OTP, card number or CVV with anyone, even if caller claims to be from ICICI Bank. Report on 1930 or cybercrime.gov.in.",
+  "code": null
+ },
+ {
+  "id": "h-149",
+  "category": "neg_upi",
+  "sender": "AX-PHONEP-S",
+  "source": "SMS",
+  "body": "Paid Rs.350 to Chai Point via PhonePe on 10 Dec 26, 08:42 AM. UTR: 634212908834. Bank: HDFC XX4821. Need help? Call 080-68727374",
+  "code": null
+ },
+ {
+  "id": "h-150",
+  "category": "neg_upi",
+  "sender": "com.google.android.apps.nbu.paisa.user",
+  "source": "com.google.android.apps.nbu.paisa.user",
+  "body": "You paid Rs.1,200 to Anita Verma. UPI transaction ID 634298110475. 9:12 PM, 8 Dec.",
+  "code": null
+ },
+ {
+  "id": "h-151",
+  "category": "neg_upi",
+  "sender": "VM-PYTM-S",
+  "source": "SMS",
+  "body": "Rs.2,000 received from Karan Mehta in your Paytm Payments Bank a/c on 10-Dec-26. Txn ref 40233918765. Balance Rs.7,331.",
+  "code": null
+ },
+ {
+  "id": "h-152",
+  "category": "neg_credit",
+  "sender": "VK-INDBNK-S",
+  "source": "SMS",
+  "body": "Your a/c XX2201 is credited with INR 1,00,000.00 on 02-Dec-26 (NEFT UTR N338261045912). Avl Bal INR 1,48,032.77. -IndusInd Bank",
+  "code": null
+ },
+ {
+  "id": "h-153",
+  "category": "neg_atm",
+  "sender": "VM-CANBNK-S",
+  "source": "SMS",
+  "body": "Rs.10,000 withdrawn from A/c XX6610 at ATM ID DL0231 on 10-12-26 at 17:55. Avl Bal Rs.34,500. If not you, call 1800 425 0018.",
+  "code": null
+ },
+ {
+  "id": "h-154",
+  "category": "neg_kyc",
+  "sender": "AD-SBIINB-S",
+  "source": "SMS",
+  "body": "Dear Customer, your KYC update is pending. Please visit your home branch with ID proof before 31-Dec-26 or call 1800 1234 to avoid restrictions.",
+  "code": null
+ },
+ {
+  "id": "h-155",
+  "category": "neg_insur",
+  "sender": "VM-LICIND-S",
+  "source": "SMS",
+  "body": "Dear Policyholder, premium of Rs.6,450 for Policy No. 745218390 is due on 28-12-2026. Pay online at licindia.in or via LIC Pay. Call 022-68276827.",
+  "code": null
+ },
+ {
+  "id": "h-156",
+  "category": "neg_broker",
+  "sender": "VM-ZERODH-S",
+  "source": "SMS",
+  "body": "Fund transfer: Rs.25,000 added to your Zerodha account on 09-Dec-26 via UPI. Ref 634190017382. Margin available Rs.31,480.",
+  "code": null
+ },
+ {
+  "id": "h-157",
+  "category": "neg_ride",
+  "sender": "VM-OLACAB-S",
+  "source": "SMS",
+  "body": "Ola: Your ride with Suresh (KA01AB1234) is arriving in 4 min. Fare estimate Rs.210-240. Call driver: 080 6789 0123.",
+  "code": null
+ },
+ {
+  "id": "h-158",
+  "category": "neg_gov",
+  "sender": "VM-ITDEPT-S",
+  "source": "SMS",
+  "body": "Your ITR for AY 2026-27 has been successfully e-verified on 05-Dec-26. Acknowledgement No 328471920941. -Income Tax Department",
+  "code": null
+ },
+ {
+  "id": "h-159",
+  "category": "neg_telco",
+  "sender": "AX-AIRTEL-S",
+  "source": "SMS",
+  "body": "Airtel: Your postpaid bill of Rs.649.00 for 9810xxxx45 is due on 14-Dec-26. Pay via Airtel Thanks app. Invoice no. 2026112390871.",
+  "code": null
+ },
+ {
+  "id": "h-160",
+  "category": "neg_promo",
+  "sender": "VM-HDFCBK-S",
+  "source": "SMS",
+  "body": "Pre-approved Personal Loan of Rs.5,00,000 at 10.99% p.a. for you! Apply now at hdfcbk.io/pl. T&C apply. Call 1800 202 6161.",
+  "code": null
+ },
+ {
+  "id": "h-161",
+  "category": "neg_intl",
+  "sender": "Google",
+  "source": "SMS",
+  "body": "Google security alert: A new sign-in on a Pixel 8 was detected for your account. Check activity at g.co/secure",
+  "code": null
+ },
+ {
+  "id": "h-162",
+  "category": "neg_intl",
+  "sender": "Netflix",
+  "source": "SMS",
+  "body": "Netflix: Your payment of Rs.649.00 was successful. Next billing date 12 Jan 2027. Receipt no. 4491-2208.",
+  "code": null
+ },
+ {
+  "id": "h-163",
+  "category": "neg_app",
+  "sender": "com.swiggy.android",
+  "source": "com.swiggy.android",
+  "body": "Your order #118305927 from Burger King is being prepared. Estimated delivery 8:45 PM.",
+  "code": null
+ },
+ {
+  "id": "h-164",
+  "category": "neg_app",
+  "sender": "com.hdfcbank.mobilebanking",
+  "source": "com.hdfcbank.mobilebanking",
+  "body": "Rs.3,000.00 debited from a/c XX4821 on 10-12-26 via UPI to Ravi Kumar. Ref 634311209875. Never share OTP.",
+  "code": null
+ },
+ {
+  "id": "h-165",
+  "category": "neg_gmail",
+  "sender": "com.google.android.gm",
+  "source": "com.google.android.gm",
+  "body": "Your Amazon.in order has shipped\nHello Gaurav, your package with tracking ID TBA304918227 will arrive Saturday. Order # 407-1122934-9981234.",
+  "code": null
+ },
+ {
+  "id": "h-166",
+  "category": "neg_gmail",
+  "sender": "com.google.android.gm",
+  "source": "com.google.android.gm",
+  "body": "HDFC Bank Credit Card Statement\nStatement for card ending 4410. Total due Rs.14,820.00 by 18-Dec-2026. Statement password is first 4 letters of name + DDMM.",
+  "code": null
+ },
+ {
+  "id": "h-167",
+  "category": "neg_notice",
+  "sender": "VM-HDFCBK-S",
+  "source": "SMS",
+  "body": "Dear Customer, you have requested OTP on 10-12-26 at 16:02 for card ending 2290. If not initiated by you, block your card immediately on 18002586161.",
+  "code": null
+ }
+]
