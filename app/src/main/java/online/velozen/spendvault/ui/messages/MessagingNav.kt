@@ -109,6 +109,7 @@ fun NavGraphBuilder.messagingGraph(
                 initialOtpId = pendingOtpId(),
                 onInitialOtpConsumed = onPendingOtpConsumed,
                 onOpenConversation = { threadId -> nav.navigate(MessagingRoutes.thread(threadId)) },
+                onOpenAppSettings = onOpenSettings,
             )
         }
     }

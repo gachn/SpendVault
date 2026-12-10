@@ -25,6 +25,10 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.Category
+import androidx.compose.material.icons.filled.CurrencyExchange
+import androidx.compose.material.icons.filled.Insights
+import androidx.compose.material.icons.filled.Savings
+import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Password
@@ -71,6 +75,7 @@ fun SettingsHomeScreen(
     onOpenOtpSettings: () -> Unit,
     onOpenSpamFilter: () -> Unit,
     onOpenCategories: () -> Unit,
+    onOpenGoals: () -> Unit,
     onOpenSection: (SettingsSubScreen) -> Unit,
     onOpenPrivacyData: () -> Unit,
 ) {
@@ -78,6 +83,9 @@ fun SettingsHomeScreen(
     val privacy by vm.privacy.collectAsStateWithLifecycle()
     val security by vm.security.collectAsStateWithLifecycle()
     val lastBackupAt by vm.lastBackupAt.collectAsStateWithLifecycle()
+    val appearance by vm.appearance.collectAsStateWithLifecycle()
+    val currencyPrefs by vm.currencyPrefs.collectAsStateWithLifecycle()
+    val resolvedCurrency by vm.resolvedPrimaryCurrency.collectAsStateWithLifecycle()
     // Bumped after the role dialog returns so the "Default SMS app" value re-reads the role.
     val roleTick = remember { mutableIntStateOf(0) }
     val roleLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
@@ -121,8 +129,37 @@ fun SettingsHomeScreen(
                     SettingsRow(Icons.Filled.Password, "OTP settings", onClick = onOpenOtpSettings)
                     RowDivider()
                     SettingsRow(Icons.Filled.Report, "Spam filter", onClick = onOpenSpamFilter)
+                }
+            }
+
+            // Everything the Finance and Insights tabs used to configure on their own.
+            item { GroupHeader("Finance & insights") }
+            item {
+                SettingsGroup {
+                    SettingsRow(
+                        Icons.Filled.CurrencyExchange, "Primary currency",
+                        value = {
+                            ValueText(resolvedCurrency + if (currencyPrefs.primaryCurrencyOverride == null) " · auto" else "")
+                        },
+                        onClick = { onOpenSection(SettingsSubScreen.CURRENCY) },
+                    )
                     RowDivider()
-                    SettingsRow(Icons.Filled.Category, "Categories", onClick = onOpenCategories)
+                    SettingsRow(Icons.Filled.Category, "Categories & budgets", onClick = onOpenCategories)
+                    RowDivider()
+                    SettingsRow(
+                        Icons.Filled.Storefront, "Merchants & SMS senders",
+                        subtitle = "Rename merchants, pick which senders count",
+                        onClick = { onOpenSection(SettingsSubScreen.MERCHANTS) },
+                    )
+                    RowDivider()
+                    SettingsRow(Icons.Filled.Savings, "Savings goals", onClick = onOpenGoals)
+                    RowDivider()
+                    SettingsRow(
+                        Icons.Filled.Insights, "AI analysis banner",
+                        subtitle = "Show progress while AI categorises",
+                        value = { ToggleSwitch(appearance.aiBannerEnabled, vm::setAiBannerEnabled) },
+                        onClick = { vm.setAiBannerEnabled(!appearance.aiBannerEnabled) },
+                    )
                 }
             }
 
@@ -161,7 +198,7 @@ fun SettingsHomeScreen(
 
             item {
                 SettingsGroup(Modifier.padding(top = 8.dp)) {
-                    SettingsRow(Icons.Filled.Tune, "More settings", subtitle = "Plan, appearance, currency, SMS filtering…", onClick = {
+                    SettingsRow(Icons.Filled.Tune, "More settings", subtitle = "Plan, appearance, patterns, developer…", onClick = {
                         onOpenSection(SettingsSubScreen.MORE)
                     })
                 }
@@ -185,12 +222,13 @@ enum class SettingsSubScreen(val route: String, val title: String, val sections:
     APP_LOCK("app_lock", "App lock", setOf(SettingsSection.SECURITY)),
     AI("ai", "AI parsing", setOf(SettingsSection.AI, SettingsSection.PLAN)),
     BACKUP("backup", "Backup & export", setOf(SettingsSection.BACKUP, SettingsSection.DATA)),
+    CURRENCY("currency", "Primary currency", setOf(SettingsSection.CURRENCY)),
+    MERCHANTS("merchants", "Merchants & SMS senders", setOf(SettingsSection.MERCHANTS, SettingsSection.SMS_FILTER)),
     MORE(
         "more",
         "More settings",
         setOf(
-            SettingsSection.PLAN, SettingsSection.APPEARANCE, SettingsSection.CURRENCY, SettingsSection.SMS_FILTER,
-            SettingsSection.MERCHANTS, SettingsSection.SAVINGS, SettingsSection.PATTERNS, SettingsSection.PRIVACY,
+            SettingsSection.PLAN, SettingsSection.APPEARANCE, SettingsSection.PATTERNS, SettingsSection.PRIVACY,
             SettingsSection.DEVELOPER,
         ),
     ),

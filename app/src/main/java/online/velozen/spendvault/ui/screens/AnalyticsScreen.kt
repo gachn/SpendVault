@@ -51,6 +51,12 @@ import online.velozen.spendvault.ui.viewmodel.AnalyticsTab
 import online.velozen.spendvault.ui.viewmodel.AnalyticsViewModel
 import online.velozen.spendvault.ui.viewmodel.CategoryComparisonRow
 import online.velozen.spendvault.ui.viewmodel.CategorySlice
+import online.velozen.spendvault.ui.theme.LL2
+import online.velozen.spendvault.ui.theme.JakartaSans
+import online.velozen.spendvault.ui.components.TabHeader
+import online.velozen.spendvault.ui.components.HeaderAction
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.foundation.background
 import kotlin.math.absoluteValue
 
 @Composable
@@ -60,33 +66,21 @@ fun AnalyticsScreen(
     onMerchantClick: (String) -> Unit = {},
     onCategoryClick: (Long) -> Unit = {},
     onTransactionClick: (TransactionEntity) -> Unit = {},
+    onSearch: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
     val anomalies by vm.anomalies.collectAsStateWithLifecycle()
 
+    Column(Modifier.fillMaxSize().background(LL2.Bg)) {
+    TabHeader(title = "Insights", onOpenSettings = onOpenSettings) {
+        HeaderAction(Icons.Filled.Search, "Search transactions", onSearch)
+    }
     LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        modifier = Modifier.fillMaxWidth().weight(1f).padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        item { Spacer(Modifier.height(8.dp)) }
-
-        // ── Header ───────────────────────────────────────────────────────────
-        item {
-            Column {
-                Text(
-                    "Financial Insights",
-                    style = MaterialTheme.typography.headlineLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    "Analyze your cash flow and spending patterns.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
+        item { Spacer(Modifier.height(4.dp)) }
 
         // ── Tab selector ─────────────────────────────────────────────────────
         item {
@@ -101,30 +95,30 @@ fun AnalyticsScreen(
             item {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.8f),
-                    border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)),
+                    shape = LL2.RadiusCard,
+                    color = LL2.Surface1,
+                    border = BorderStroke(1.dp, LL2.Outline),
                 ) {
                     Column(Modifier.padding(16.dp)) {
                         // Section label
                         Text(
-                            "LAST 6 MONTHS",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            letterSpacing = 1.5.sp,
+                            "Last 6 months",
+                            fontFamily = JakartaSans,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 17.sp,
+                            color = LL2.Text,
                         )
                         Spacer(Modifier.height(2.dp))
                         Text(
                             "Spent vs Received",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = LL2.TextMuted,
                         )
                         Spacer(Modifier.height(12.dp))
                         // Legend row
                         Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                            LegendDot(color = MaterialTheme.colorScheme.primary, label = "Spent")
-                            LegendDot(color = MaterialTheme.colorScheme.secondary, label = "Received")
+                            LegendDot(color = LL2.Debit, label = "Spent")
+                            LegendDot(color = LL2.Credit, label = "Received")
                         }
                         Spacer(Modifier.height(16.dp))
                         // Grouped bar chart
@@ -132,8 +126,8 @@ fun AnalyticsScreen(
                             labels = state.months.map { it.label },
                             series1 = state.months.map { it.debitMinor.toFloat() },
                             series2 = state.months.map { it.creditMinor.toFloat() },
-                            color1 = MaterialTheme.colorScheme.primary,
-                            color2 = MaterialTheme.colorScheme.secondary,
+                            color1 = LL2.Debit,
+                            color2 = LL2.Credit,
                             modifier = Modifier.fillMaxWidth(),
                             height = 180.dp,
                             series1Label = "Spent",
@@ -147,7 +141,7 @@ fun AnalyticsScreen(
                                 Text(
                                     m.label,
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = LL2.TextMuted,
                                     textAlign = TextAlign.Center,
                                     modifier = Modifier.weight(1f),
                                 )
@@ -161,9 +155,9 @@ fun AnalyticsScreen(
             item {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.8f),
-                    border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)),
+                    shape = LL2.RadiusCard,
+                    color = LL2.Surface1,
+                    border = BorderStroke(1.dp, LL2.Outline),
                 ) {
                     Column(
                         modifier = Modifier.padding(16.dp),
@@ -171,11 +165,11 @@ fun AnalyticsScreen(
                     ) {
                         // Section label
                         Text(
-                            "CATEGORY BREAKDOWN",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            letterSpacing = 1.5.sp,
+                            "Category breakdown",
+                            fontFamily = JakartaSans,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 17.sp,
+                            color = LL2.Text,
                             modifier = Modifier.fillMaxWidth(),
                         )
                         Spacer(Modifier.height(4.dp))
@@ -187,7 +181,7 @@ fun AnalyticsScreen(
                             Text(
                                 Dates.label(state.selectedMonth),
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = LL2.TextMuted,
                             )
                             MonthDropdown(state.selectedMonth, state.monthOptions, vm::setMonth)
                         }
@@ -197,7 +191,7 @@ fun AnalyticsScreen(
                             Text(
                                 "No spending recorded yet.",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = LL2.TextMuted,
                             )
                         } else {
                             val totalSpend = state.slices.sumOf { it.amountMinor }
@@ -213,13 +207,13 @@ fun AnalyticsScreen(
                                         Money.format(totalSpend, state.currency),
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onSurface,
+                                        color = LL2.Text,
                                         textAlign = TextAlign.Center,
                                     )
                                     Text(
                                         "total",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        color = LL2.TextMuted,
                                     )
                                 }
                             }
@@ -249,7 +243,7 @@ fun AnalyticsScreen(
                                         Text(
                                             slice.name,
                                             style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSurface,
+                                            color = LL2.Text,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                             modifier = Modifier.weight(1f),
@@ -258,7 +252,7 @@ fun AnalyticsScreen(
                                             Money.format(slice.amountMinor, state.currency),
                                             style = MaterialTheme.typography.bodyMedium,
                                             fontWeight = FontWeight.SemiBold,
-                                            color = MaterialTheme.colorScheme.onSurface,
+                                            color = LL2.Text,
                                         )
                                     }
                                 }
@@ -277,9 +271,9 @@ fun AnalyticsScreen(
             item {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.8f),
-                    border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)),
+                    shape = LL2.RadiusCard,
+                    color = LL2.Surface1,
+                    border = BorderStroke(1.dp, LL2.Outline),
                 ) {
                     Column(Modifier.padding(16.dp)) {
                         Row(
@@ -289,16 +283,16 @@ fun AnalyticsScreen(
                         ) {
                             Column {
                                 Text(
-                                    "COMPARE MONTHS",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    letterSpacing = 1.5.sp,
+                                    "Compare months",
+                                    fontFamily = JakartaSans,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 17.sp,
+                                    color = LL2.Text,
                                 )
                                 Text(
                                     "See where spending changed by category",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = LL2.TextMuted,
                                 )
                             }
                             Switch(checked = state.compareMode, onCheckedChange = vm::setCompareMode)
@@ -311,11 +305,11 @@ fun AnalyticsScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Column(Modifier.weight(1f)) {
-                                    Text("From", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text("From", style = MaterialTheme.typography.labelSmall, color = LL2.TextMuted)
                                     MonthDropdown(state.compareMonthA, state.monthOptions, vm::setCompareMonthA)
                                 }
                                 Column(Modifier.weight(1f)) {
-                                    Text("To", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text("To", style = MaterialTheme.typography.labelSmall, color = LL2.TextMuted)
                                     MonthDropdown(state.compareMonthB, state.monthOptions, vm::setCompareMonthB)
                                 }
                             }
@@ -334,9 +328,9 @@ fun AnalyticsScreen(
             item {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.8f),
-                    border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)),
+                    shape = LL2.RadiusCard,
+                    color = LL2.Surface1,
+                    border = BorderStroke(1.dp, LL2.Outline),
                 ) {
                     Column(Modifier.padding(16.dp)) {
                         Row(
@@ -345,16 +339,16 @@ fun AnalyticsScreen(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                "TOP MERCHANTS",
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                letterSpacing = 1.5.sp,
+                                "Top merchants",
+                                fontFamily = JakartaSans,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 17.sp,
+                                color = LL2.Text,
                             )
                             TextButton(onClick = onViewAllMerchants) {
                                 Text(
                                     "View All",
-                                    color = MaterialTheme.colorScheme.primary,
+                                    color = LL2.Primary,
                                     style = MaterialTheme.typography.labelMedium,
                                 )
                             }
@@ -364,7 +358,7 @@ fun AnalyticsScreen(
                             Text(
                                 "No merchants yet.",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = LL2.TextMuted,
                             )
                         } else {
                             // Merchant cards in a 2-column grid
@@ -398,9 +392,9 @@ fun AnalyticsScreen(
             item {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.8f),
-                    border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)),
+                    shape = LL2.RadiusCard,
+                    color = LL2.Surface1,
+                    border = BorderStroke(1.dp, LL2.Outline),
                 ) {
                     Column(Modifier.padding(16.dp)) {
                         Row(
@@ -410,23 +404,23 @@ fun AnalyticsScreen(
                         ) {
                             Column {
                                 Text(
-                                    "INCOME",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    letterSpacing = 1.5.sp,
+                                    "Income",
+                                    fontFamily = JakartaSans,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 17.sp,
+                                    color = LL2.Text,
                                 )
                                 Text(
                                     "Last 6 months",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = LL2.TextMuted,
                                 )
                             }
                             Column(horizontalAlignment = Alignment.End) {
                                 Text(
                                     "TOTAL INCOME",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = LL2.TextMuted,
                                     letterSpacing = 0.5.sp,
                                 )
                                 val totalIncome = state.months.sumOf { it.creditMinor }
@@ -457,7 +451,7 @@ fun AnalyticsScreen(
                                 Text(
                                     m.label,
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = LL2.TextMuted,
                                     textAlign = TextAlign.Center,
                                     modifier = Modifier.weight(1f),
                                 )
@@ -475,9 +469,9 @@ fun AnalyticsScreen(
             item {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.8f),
-                    border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)),
+                    shape = LL2.RadiusCard,
+                    color = LL2.Surface1,
+                    border = BorderStroke(1.dp, LL2.Outline),
                 ) {
                     Column(Modifier.padding(16.dp)) {
                         Row(
@@ -486,11 +480,11 @@ fun AnalyticsScreen(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                "INCOME SOURCES",
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                letterSpacing = 1.5.sp,
+                                "Income sources",
+                                fontFamily = JakartaSans,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 17.sp,
+                                color = LL2.Text,
                             )
                             MonthDropdown(state.selectedMonth, state.monthOptions, vm::setMonth)
                         }
@@ -499,7 +493,7 @@ fun AnalyticsScreen(
                             Text(
                                 "No income recorded for ${Dates.label(state.selectedMonth)}.",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = LL2.TextMuted,
                             )
                         } else {
                             val totalIncome = state.incomeSlices.sumOf { it.amountMinor }
@@ -519,13 +513,13 @@ fun AnalyticsScreen(
                                             Money.format(totalIncome, state.currency),
                                             style = MaterialTheme.typography.labelMedium,
                                             fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.onSurface,
+                                            color = LL2.Text,
                                             textAlign = TextAlign.Center,
                                         )
                                         Text(
                                             "total",
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            color = LL2.TextMuted,
                                         )
                                     }
                                 }
@@ -548,24 +542,24 @@ fun AnalyticsScreen(
             item {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.8f),
-                    border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)),
+                    shape = LL2.RadiusCard,
+                    color = LL2.Surface1,
+                    border = BorderStroke(1.dp, LL2.Outline),
                 ) {
                     Column(Modifier.padding(16.dp)) {
                         Text(
-                            "SAVINGS RATE",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            letterSpacing = 1.5.sp,
+                            "Savings rate",
+                            fontFamily = JakartaSans,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 17.sp,
+                            color = LL2.Text,
                         )
                         Spacer(Modifier.height(12.dp))
                         if (state.months.all { it.creditMinor == 0L }) {
                             Text(
                                 "No income data to compute savings rate.",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = LL2.TextMuted,
                             )
                         } else {
                             Column {
@@ -580,7 +574,7 @@ fun AnalyticsScreen(
                                     if (i < state.months.size - 1) {
                                         HorizontalDivider(
                                             modifier = Modifier.padding(horizontal = 0.dp),
-                                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.15f),
+                                            color = LL2.Outline,
                                         )
                                     }
                                 }
@@ -593,6 +587,7 @@ fun AnalyticsScreen(
 
         item { Spacer(Modifier.height(24.dp)) }
     }
+    }
 }
 
 // ── Tab row ──────────────────────────────────────────────────────────────────
@@ -604,9 +599,9 @@ private fun AnalyticsTabRow(
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.8f),
-        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)),
+        shape = LL2.RadiusChip,
+        color = LL2.Surface1,
+        border = BorderStroke(1.dp, LL2.Outline),
     ) {
         Row(
             modifier = Modifier.padding(4.dp),
@@ -619,14 +614,14 @@ private fun AnalyticsTabRow(
                         .weight(1f)
                         .clickable { onTabSelected(tab) },
                     shape = RoundedCornerShape(8.dp),
-                    color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                    color = if (selected) LL2.Primary else Color.Transparent,
                 ) {
                     Text(
                         text = tab.name,
                         modifier = Modifier.padding(vertical = 8.dp),
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                        color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = if (selected) LL2.OnPrimary else LL2.TextMuted,
                         textAlign = TextAlign.Center,
                     )
                 }
@@ -647,7 +642,7 @@ private fun IncomeSourceRow(slice: CategorySlice, percentage: Float, currency: S
         Text(
             slice.name,
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurface,
+            color = LL2.Text,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
@@ -655,7 +650,7 @@ private fun IncomeSourceRow(slice: CategorySlice, percentage: Float, currency: S
         Text(
             "${percentage.toInt()}%",
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = LL2.TextMuted,
         )
     }
 }
@@ -670,9 +665,9 @@ private fun SavingsRateRow(
 ) {
     val hasIncome = incomeMinor > 0L
     val rateColor = when {
-        !hasIncome -> MaterialTheme.colorScheme.onSurfaceVariant
+        !hasIncome -> LL2.TextMuted
         savingsRate >= 20f -> SpendVaultTheme.colors.credit
-        savingsRate >= 0f -> MaterialTheme.colorScheme.onSurface
+        savingsRate >= 0f -> LL2.Text
         else -> SpendVaultTheme.colors.debit
     }
     Row(
@@ -685,7 +680,7 @@ private fun SavingsRateRow(
             month,
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurface,
+            color = LL2.Text,
             modifier = Modifier.width(40.dp),
         )
         Spacer(Modifier.width(8.dp))
@@ -694,12 +689,12 @@ private fun SavingsRateRow(
                 Text(
                     "Income ${Money.format(incomeMinor, currency)}  ·  Spend ${Money.format(spendMinor, currency)}",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = LL2.TextMuted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             } else {
-                Text("No income", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("No income", style = MaterialTheme.typography.labelSmall, color = LL2.TextMuted)
             }
         }
         Spacer(Modifier.width(8.dp))
@@ -724,8 +719,8 @@ private fun MerchantCard(
     Surface(
         modifier = modifier.clickable(onClick = onClick),
         shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.6f),
-        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)),
+        color = LL2.Surface2,
+        border = BorderStroke(1.dp, LL2.Outline),
     ) {
         Column(
             modifier = Modifier.padding(12.dp),
@@ -747,7 +742,7 @@ private fun MerchantCard(
                 merchant.name,
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = LL2.Text,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -756,7 +751,7 @@ private fun MerchantCard(
             Text(
 Money.format(merchant.amountMinor, currency),
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = LL2.Text,
             )
         }
     }
@@ -774,22 +769,22 @@ private fun ComparisonTable(
         Text(
             "No spending in either month.",
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = LL2.TextMuted,
         )
         return
     }
     Column {
         // Header row.
         Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-            Text("Category", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1.4f))
-            Text("From", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
-            Text("To", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
-            Text("Δ", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End, modifier = Modifier.weight(1.1f))
+            Text("Category", style = MaterialTheme.typography.labelSmall, color = LL2.TextMuted, modifier = Modifier.weight(1.4f))
+            Text("From", style = MaterialTheme.typography.labelSmall, color = LL2.TextMuted, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
+            Text("To", style = MaterialTheme.typography.labelSmall, color = LL2.TextMuted, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
+            Text("Δ", style = MaterialTheme.typography.labelSmall, color = LL2.TextMuted, textAlign = TextAlign.End, modifier = Modifier.weight(1.1f))
         }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.15f))
+        HorizontalDivider(color = LL2.Outline)
         rows.forEach { row ->
             ComparisonRow(row, currency, onCategoryClick)
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.15f))
+            HorizontalDivider(color = LL2.Outline)
         }
     }
 }
@@ -804,7 +799,7 @@ private fun ComparisonRow(
     val deltaColor = when {
         row.deltaMinor < 0 -> SpendVaultTheme.colors.credit
         row.deltaMinor > 0 -> SpendVaultTheme.colors.debit
-        else -> MaterialTheme.colorScheme.onSurfaceVariant
+        else -> LL2.TextMuted
     }
     val deltaPrefix = if (row.deltaMinor > 0) "+" else ""
     val pctText = row.deltaPercent?.let { " (${if (it >= 0) "+" else ""}${it.toInt()}%)" }
@@ -822,7 +817,7 @@ private fun ComparisonRow(
             Text(
                 row.name,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = LL2.Text,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -830,14 +825,14 @@ private fun ComparisonRow(
         Text(
             Money.format(row.amountAMinor, currency),
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = LL2.TextMuted,
             textAlign = TextAlign.End,
             modifier = Modifier.weight(1f),
         )
         Text(
             Money.format(row.amountBMinor, currency),
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurface,
+            color = LL2.Text,
             textAlign = TextAlign.End,
             modifier = Modifier.weight(1f),
         )
@@ -863,7 +858,7 @@ private fun UnusualActivityCard(
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = LL2.Surface1,
         border = BorderStroke(1.dp, SpendVaultTheme.colors.debit.copy(alpha = 0.2f)),
     ) {
         Column(Modifier.padding(16.dp)) {
@@ -882,8 +877,8 @@ private fun UnusualActivityCard(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text(row.txn.counterparty, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
-                        Text(row.score.reason, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(row.txn.counterparty, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = LL2.Text)
+                        Text(row.score.reason, style = MaterialTheme.typography.labelSmall, color = LL2.TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     Text(
                         Money.format(row.txn.amountBaseMinor, currency),
@@ -905,6 +900,6 @@ private fun LegendDot(color: Color, label: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Surface(shape = CircleShape, color = color, modifier = Modifier.size(10.dp)) {}
         Spacer(Modifier.width(6.dp))
-        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(label, style = MaterialTheme.typography.labelSmall, color = LL2.TextMuted)
     }
 }

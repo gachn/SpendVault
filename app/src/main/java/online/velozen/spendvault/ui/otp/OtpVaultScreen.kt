@@ -95,6 +95,7 @@ internal fun OtpVaultScreen(
     onInitialOtpConsumed: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenConversation: ((Long) -> Unit)?,
+    onOpenAppSettings: () -> Unit = {},
 ) {
     val otps by vm.otps.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
@@ -124,29 +125,13 @@ internal fun OtpVaultScreen(
         copiedId = it.id
     }
 
+    Column(Modifier.fillMaxSize()) {
+    online.velozen.spendvault.ui.components.TabHeader(title = "OTPs", onOpenSettings = onOpenAppSettings)
     LazyColumn(
-        Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 32.dp),
+        Modifier.fillMaxWidth().weight(1f),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item(key = "header") {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "OTPs",
-                    color = OtpColors.Text,
-                    fontFamily = JakartaSans,
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = 28.sp,
-                    modifier = Modifier.weight(1f),
-                )
-                IconButton(
-                    onClick = onOpenSettings,
-                    modifier = Modifier.clip(CircleShape).background(OtpColors.Surface1),
-                ) {
-                    Icon(Icons.Outlined.Shield, contentDescription = "OTP settings", tint = OtpColors.Otp)
-                }
-            }
-        }
         item(key = "filters") {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(filters, key = { it.key() }) { f ->
@@ -187,6 +172,7 @@ internal fun OtpVaultScreen(
                 modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenSettings).padding(vertical = 12.dp),
             )
         }
+    }
     }
 
     val open = openId?.let { id -> otps.firstOrNull { it.id == id } }

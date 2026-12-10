@@ -68,6 +68,7 @@ fun OtpVaultRoute(
     onOpenConversation: ((threadId: Long) -> Unit)? = null,
     startInSettings: Boolean = false,
     onExit: (() -> Unit)? = null,
+    onOpenAppSettings: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val container = remember { (context.applicationContext as SpendVaultApp).container }
@@ -93,6 +94,7 @@ fun OtpVaultRoute(
                     onInitialOtpConsumed = onInitialOtpConsumed,
                     onOpenSettings = { page = OtpPage.Settings },
                     onOpenConversation = onOpenConversation,
+                    onOpenAppSettings = onOpenAppSettings,
                 )
                 OtpPage.Settings -> OtpSettingsScreen(
                     vm = vm,

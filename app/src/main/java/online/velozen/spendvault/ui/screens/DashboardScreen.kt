@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -62,6 +61,7 @@ import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.PieChart
 import androidx.compose.material.icons.filled.Savings
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.ui.text.style.TextOverflow
 import online.velozen.spendvault.ui.components.LocalPrimaryCurrency
@@ -120,26 +120,12 @@ fun DashboardScreen(
     }
     val upcoming = remember(bills.items) { bills.items.filter { it.daysUntil in 0..14 }.take(3) }
 
-    Column(Modifier.fillMaxSize().background(LL2.Bg).statusBarsPadding()) {
+    Column(Modifier.fillMaxSize().background(LL2.Bg)) {
         // Header: pinned above the list so it stays put while the content scrolls.
-        Row(
-            Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                "Finance",
-                fontFamily = JakartaSans,
-                fontWeight = FontWeight.ExtraBold,
-                fontSize = 26.sp,
-                color = LL2.Text,
-                modifier = Modifier.weight(1f),
+        online.velozen.spendvault.ui.components.TabHeader(title = "Finance", onOpenSettings = onOpenSettings) {
+            online.velozen.spendvault.ui.components.HeaderAction(
+                Icons.Filled.Search, "Search transactions", onViewAll,
             )
-            IconButton(onClick = onOpenInsights) {
-                Icon(Icons.Filled.Insights, contentDescription = "Insights", tint = LL2.Text)
-            }
-            IconButton(onClick = onOpenSettings) {
-                Icon(Icons.Filled.Settings, contentDescription = "Settings", tint = LL2.Text)
-            }
         }
 
         LazyColumn(

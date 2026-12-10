@@ -18,6 +18,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import online.velozen.spendvault.ui.theme.LL2
+import online.velozen.spendvault.ui.components.SubScreenHeader
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -181,11 +186,23 @@ private const val ROUTE_SETTINGS_SUB = "settings/section" // settings/section/{n
 private const val ARG_SETTINGS_SUB   = "section"
 private const val ROUTE_PRIVACY_DATA = "settings/privacy"
 
-/** Finance routes that draw their own LL2 header, so the shared top bar is hidden on them. */
-private val OWN_HEADER_ROUTES = setOf(
-    "dashboard", ROUTE_CREDIT_CARDS, "$ROUTE_CARD/{$ARG_ACCOUNT_KEY}", ROUTE_SETTINGS, ROUTE_PRIVACY_DATA,
-)
 private const val ARG_TXN_ID         = "txnId"
+
+/**
+ * Finance sub-screens that have no header of their own: the scaffold draws the shared
+ * [SubScreenHeader] (back + title) above them. Every other non-messaging route draws its own
+ * LL2 header (the tabs use [TabHeader]), so no brand bar is ever shown.
+ */
+private val SUB_SCREEN_TITLES = mapOf(
+    "transactions" to "History",
+    "accounts" to "Accounts",
+    "$ROUTE_ACCOUNT/{$ARG_ACCOUNT_KEY}" to "Accounts",
+    "budgets" to "Budgets",
+    ROUTE_BILLS to "Bills",
+    ROUTE_SUBSCRIPTIONS to "Subscriptions",
+    ROUTE_CATEGORIES to "Categories",
+    ROUTE_REVIEW to "Review",
+)
 
 @Composable
 fun SpendVaultRoot(
@@ -207,7 +224,6 @@ fun SpendVaultRoot(
     val aiRunning by container.aiCategorizer.running.collectAsStateWithLifecycle()
     val appearance by container.settingsStore.appearance.collectAsStateWithLifecycle()
     val showAiBanner = aiRunning && appearance.aiBannerEnabled
-    val showSmsQueueSection = appearance.smsQueueSectionEnabled
 
     // Recomputed whenever the override is set/cleared OR auto-detect resolves differently (e.g.
     // once enough transactions exist to outvote an initial locale guess) so every screen's
@@ -435,10 +451,8 @@ fun SpendVaultRoot(
                     selected = selected,
                     onSelectedChanged = { selected = it },
                     showAiBanner = showAiBanner,
-                    showSmsQueueSection = showSmsQueueSection,
-                    onToggleSmsQueueSection = {
-                        container.settingsStore.setSmsQueueSectionEnabled(!showSmsQueueSection)
-                    },
+                    // Hiding the banner turns it off; Settings › Finance & insights turns it back on.
+                    onHideAiBanner = { container.settingsStore.setAiBannerEnabled(false) },
                     messagingLaunch = messagingLaunch,
                     onMessagingLaunchConsumed = onMessagingLaunchConsumed,
                 )
@@ -488,7 +502,10 @@ private fun PermissionGate(factory: SpendVaultViewModelFactory, content: @Compos
     when {
         showPrivacy -> {
             BackHandler { showPrivacy = false }
-            PrivacyDataScreen(viewModel<SettingsViewModel>(factory = factory), onBack = { showPrivacy = false })
+            // Shown outside MainScaffold, so it must clear the status bar itself.
+            Box(Modifier.fillMaxSize().background(LL2.Bg).statusBarsPadding()) {
+                PrivacyDataScreen(viewModel<SettingsViewModel>(factory = factory), onBack = { showPrivacy = false })
+            }
         }
         // First run: intro → default-SMS-app setup (Companion mode if declined).
         !hasCompletedOnboarding.hasCompletedOnboarding -> {
@@ -525,8 +542,7 @@ private fun MainScaffold(
     selected: TransactionEntity?,
     onSelectedChanged: (TransactionEntity?) -> Unit,
     showAiBanner: Boolean = false,
-    showSmsQueueSection: Boolean = true,
-    onToggleSmsQueueSection: () -> Unit = {},
+    onHideAiBanner: () -> Unit = {},
     messagingLaunch: MessagingLaunch? = null,
     onMessagingLaunchConsumed: () -> Unit = {},
 ) {
@@ -558,47 +574,28 @@ private fun MainScaffold(
 
     Scaffold(
         topBar = {
-            if (!messagingRoute) Column {
-                if (currentRoute !in OWN_HEADER_ROUTES) LuminousTopBar(
-                    onSettingsClick = { nav.navigate(ROUTE_SETTINGS) { launchSingleTop = true } },
-                    onToggleSmsQueueSection = onToggleSmsQueueSection,
-                    showSmsQueueSection = showSmsQueueSection,
-                )
-                
-                // AI auto-categorisation banner (shown below top bar when enabled)
-                if (showAiBanner && showSmsQueueSection) {
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        color = MaterialTheme.colorScheme.secondaryContainer,
+            if (!messagingRoute) Column(Modifier.background(LL2.Bg).statusBarsPadding()) {
+                SUB_SCREEN_TITLES[currentRoute]?.let { title ->
+                    SubScreenHeader(title = title, onBack = { nav.popBackStack() })
+                }
+                // "AI is analysing…" strip, in the Insights lavender. Off switch lives in Settings.
+                if (showAiBanner) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
+                            .clip(LL2.RadiusChip).background(LL2.OtpBg)
+                            .padding(start = 14.dp, end = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(18.dp),
-                                strokeWidth = 2.dp,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            )
-                            Text(
-                                text = "AI is analysing your transactions…",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            )
-                            Spacer(modifier = Modifier.weight(1f))
-                            IconButton(
-                                onClick = onToggleSmsQueueSection,
-                                modifier = Modifier.size(24.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.Close,
-                                    contentDescription = "Hide",
-                                    tint = MaterialTheme.colorScheme.onSecondaryContainer
-                                )
-                            }
+                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = LL2.Otp)
+                        Text(
+                            "AI is categorising your transactions…",
+                            color = LL2.Otp,
+                            fontSize = 13.sp,
+                            modifier = Modifier.weight(1f),
+                        )
+                        IconButton(onClick = onHideAiBanner) {
+                            Icon(Icons.Filled.Close, contentDescription = "Hide AI banner", tint = LL2.TextMuted)
                         }
                     }
                 }
@@ -682,6 +679,8 @@ private fun MainScaffold(
                         navigateToTab(nav, Dest.History)
                     },
                     onTransactionClick = { onSelectedChanged(it) },
+                    onSearch = { navigateToTab(nav, Dest.History) },
+                    onOpenSettings = { nav.navigate(ROUTE_SETTINGS) { launchSingleTop = true } },
                 )
             }
             composable(Dest.Budgets.route) {
@@ -742,6 +741,7 @@ private fun MainScaffold(
                     onOpenOtpSettings = { nav.navigate(MessagingRoutes.OTP_SETTINGS) { launchSingleTop = true } },
                     onOpenSpamFilter = { nav.navigate(MessagingRoutes.SPAM) { launchSingleTop = true } },
                     onOpenCategories = { nav.navigate(ROUTE_CATEGORIES) { launchSingleTop = true } },
+                    onOpenGoals = { nav.navigate(ROUTE_GOALS) { launchSingleTop = true } },
                     onOpenSection = { sub -> nav.navigate("$ROUTE_SETTINGS_SUB/${sub.route}") { launchSingleTop = true } },
                     onOpenPrivacyData = { nav.navigate(ROUTE_PRIVACY_DATA) { launchSingleTop = true } },
                 )
@@ -851,64 +851,6 @@ private fun navigateToTab(nav: androidx.navigation.NavController, dest: Dest) {
         launchSingleTop = true
         restoreState = true
     }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun LuminousTopBar(
-    onSettingsClick: () -> Unit,
-    onToggleSmsQueueSection: () -> Unit = {},
-    showSmsQueueSection: Boolean = true,
-) {
-    TopAppBar(
-        navigationIcon = {
-            Box(modifier = Modifier.padding(start = 8.dp)) {
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)),
-                    modifier = Modifier.size(40.dp),
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            Icons.Filled.Person,
-                            contentDescription = "Profile",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(22.dp),
-                        )
-                    }
-                }
-            }
-        },
-        title = {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
-            ) {
-                Text(
-                    "SpendVault",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-            }
-        },
-        actions = {
-            IconButton(onClick = onToggleSmsQueueSection) {
-                Icon(
-                    if (showSmsQueueSection) Icons.Filled.Notifications else Icons.Filled.Close,
-                    contentDescription = if (showSmsQueueSection) "Hide SMS Queue" else "Show SMS Queue",
-                    tint = if (showSmsQueueSection) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            IconButton(onClick = onSettingsClick) {
-                Icon(Icons.Filled.Settings, contentDescription = "Settings", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        },
-        colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.9f),
-        ),
-    )
 }
 
 @Composable

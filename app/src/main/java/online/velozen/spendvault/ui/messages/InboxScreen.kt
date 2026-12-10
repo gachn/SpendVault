@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -105,21 +106,16 @@ fun InboxScreen(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
-            TopAppBar(
-                title = { Text("Messages", fontFamily = JakartaSans, fontWeight = FontWeight.Bold, color = LL2.Text) },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = LL2.Bg),
-                actions = {
-                    IconButton(onClick = onSearch) { Icon(Icons.Filled.Search, "Search", tint = LL2.Text) }
-                    Box {
-                        IconButton(onClick = { menuOpen = true }) { Icon(Icons.Filled.MoreVert, "More", tint = LL2.Text) }
-                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                            DropdownMenuItem(text = { Text("Archived") }, onClick = { menuOpen = false; onArchived() })
-                            DropdownMenuItem(text = { Text("Spam & blocked") }, onClick = { menuOpen = false; onSpamBlocked() })
-                            DropdownMenuItem(text = { Text("Settings") }, onClick = { menuOpen = false; onSettings() })
-                        }
+            online.velozen.spendvault.ui.components.TabHeader(title = "Messages", onOpenSettings = onSettings, modifier = Modifier.statusBarsPadding()) {
+                online.velozen.spendvault.ui.components.HeaderAction(Icons.Filled.Search, "Search messages", onSearch)
+                Box {
+                    online.velozen.spendvault.ui.components.HeaderAction(Icons.Filled.MoreVert, "More") { menuOpen = true }
+                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        DropdownMenuItem(text = { Text("Archived") }, onClick = { menuOpen = false; onArchived() })
+                        DropdownMenuItem(text = { Text("Spam & blocked") }, onClick = { menuOpen = false; onSpamBlocked() })
                     }
-                },
-            )
+                }
+            }
         },
         floatingActionButton = {
             FloatingActionButton(onClick = onCompose, containerColor = LL2.Primary, contentColor = LL2.OnPrimary) {
