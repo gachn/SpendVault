@@ -26,7 +26,7 @@ object MerchantConsolidation {
      * client restores them in the reply so aliases still match the stored names exactly.
      */
     fun buildPrompt(names: List<String>): MaskedPayload = OutboundSanitizer.prompt(OutboundPurpose.AI_MERCHANT_CONSOLIDATION) {
-        instruction("You are a merchant-name consolidation assistant for SpendVault, a personal expense app.\n")
+        instruction("You are a merchant-name consolidation assistant for CleanSMS, a personal expense app.\n")
         instruction("Below is the list of distinct merchant names currently stored. Many are variants of the ")
         instruction("same real brand (different casing, branch suffixes, payment-gateway prefixes, typos, etc.).\n\n")
         instruction("Merchant names:\n")

@@ -27,7 +27,7 @@ object GoalNotifier {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val notification = NotificationCompat.Builder(context, SpendVaultApp.CHANNEL_TRANSACTIONS)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(R.drawable.ic_stat_cleansms)
             .setContentTitle(title)
             .setContentText(text)
             .setTicker(title)

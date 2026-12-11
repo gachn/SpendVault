@@ -153,7 +153,7 @@ internal fun OtpSettingsScreen(
                 Segmented(OtpRetention.entries, settings.retention, label = { it.label }) { vm.setRetention(it) }
                 ToggleRow(
                     "Also delete OTP SMS",
-                    "Removes the original message too. Only when SpendVault is your default SMS app.",
+                    "Removes the original message too. Only when CleanSMS is your default SMS app.",
                     settings.deleteOtpSms,
                     enabled = settings.retention != OtpRetention.NEVER,
                 ) { on -> vm.setDeleteOtpSms(on) }
@@ -332,12 +332,12 @@ internal fun NotificationAccessDisclosure(
         )
         Text(
             "To collect codes that arrive through other apps (for example Gmail, WhatsApp or your bank's app), " +
-                "SpendVault needs Notification access. With it, Android lets SpendVault see the notifications " +
+                "CleanSMS needs Notification access. With it, Android lets CleanSMS see the notifications " +
                 "those apps post.",
             color = OtpColors.Text,
             fontSize = 15.sp,
         )
-        Bullet("SpendVault only looks at notifications from apps you choose in OTP settings.")
+        Bullet("CleanSMS only looks at notifications from apps you choose in OTP settings.")
         Bullet("Only the one-time code, its issuer and expiry are saved. The rest of the notification text is never stored.")
         Bullet("Nothing is uploaded. Codes stay encrypted on this device and are excluded from backup.")
         Bullet("You can turn this off at any time here or in Android Settings.")

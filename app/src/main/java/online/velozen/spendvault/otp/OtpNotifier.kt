@@ -73,13 +73,13 @@ class OtpNotifier(
 
         // Lock-screen stand-in: no code (OTP-7).
         val publicVersion = NotificationCompat.Builder(appContext, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(R.drawable.ic_stat_cleansms)
             .setContentTitle("One-time code")
             .setContentText("From $title — unlock to view")
             .build()
 
         val builder = NotificationCompat.Builder(appContext, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(R.drawable.ic_stat_cleansms)
             .setContentTitle(meta)
             .setContentText(grouped)
             .setStyle(NotificationCompat.DecoratedCustomViewStyle())

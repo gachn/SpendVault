@@ -197,7 +197,7 @@ private fun WelcomePage(onNext: () -> Unit) {
         Spacer(modifier = Modifier.height(32.dp))
         
         Text(
-            "Welcome to SpendVault",
+            "Welcome to CleanSMS",
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center
@@ -249,7 +249,7 @@ private fun FeaturesPage(onNext: () -> Unit, onBack: () -> Unit) {
         Spacer(modifier = Modifier.height(20.dp))
         
         Text(
-            "Why SpendLens?",
+            "Why CleanSMS?",
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center

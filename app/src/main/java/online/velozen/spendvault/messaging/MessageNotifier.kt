@@ -98,7 +98,7 @@ class MessageNotifier(
 
         val id = NotificationPolicy.notificationId(threadId)
         val builder = NotificationCompat.Builder(appContext, channel)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(R.drawable.ic_stat_cleansms)
             .setStyle(style)
             .setContentTitle(contentTitle)
             .setContentText(latest.body)

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 360" width="1160" height="360">
+  <title>CleanSMS logo, for dark backgrounds</title>
+  <g transform="translate(24 24) scale(0.609375)">
+    <rect width="512" height="512" rx="116" fill="#131313" stroke="#2A2A2A" stroke-width="4"/>
+    <g stroke-linejoin="round">
+      <rect x="120" y="150" width="252" height="196" rx="60" fill="#F4F7F6"/>
+      <path d="M168 326 L146 404 L234 338 Z" fill="#F4F7F6" stroke="#F4F7F6" stroke-width="10"/>
+      <rect x="160" y="194" width="172" height="24" rx="12" fill="#FF6B6B"/>
+      <rect x="160" y="236" width="132" height="24" rx="12" fill="#1FBF8A"/>
+      <rect x="160" y="278" width="84" height="24" rx="12" fill="#8E8BFF"/>
+      <path d="M372 106 Q377 145 416 150 Q377 155 372 194 Q367 155 328 150 Q367 145 372 106 Z"
+            fill="#57F1DB" stroke="#131313" stroke-width="16" paint-order="stroke"/>
+    </g>
+  </g>
+  <text x="380" y="228" font-family="'Plus Jakarta Sans', 'Inter', 'Segoe UI', sans-serif" font-size="150" letter-spacing="-4">
+    <tspan font-weight="800" fill="#FFFFFF">Clean</tspan><tspan font-weight="500" fill="#57F1DB">SMS</tspan>
+  </text>
+</svg>

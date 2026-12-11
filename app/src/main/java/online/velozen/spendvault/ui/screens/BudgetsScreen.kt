@@ -87,7 +87,7 @@ fun BudgetsScreen(vm: BudgetsViewModel) {
             title = { Text("Predict budgets?") },
             text = {
                 Text(
-                    "SpendLens will forecast a monthly limit for each category from the last 12 months " +
+                    "CleanSMS will forecast a monthly limit for each category from the last 12 months " +
                         "of spending — weighting recent months, following the trend and leaving headroom " +
                         "for volatile categories. Existing limits for categories with history will be overwritten.",
                 )

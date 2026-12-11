@@ -56,7 +56,7 @@ object MerchantDeduplicator {
         inputMerchant: String,
         existingMerchants: List<String>,
     ): String = buildString {
-        append("You are a merchant name matcher for SpendLens, a personal expense app.\n")
+        append("You are a merchant name matcher for CleanSMS, a personal expense app.\n")
         append("The user entered: \"$inputMerchant\"\n\n")
         append("Existing merchants:\n")
         existingMerchants.take(20).forEach { append("- $it\n") }

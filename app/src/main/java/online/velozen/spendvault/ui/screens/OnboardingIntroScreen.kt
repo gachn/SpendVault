@@ -113,7 +113,7 @@ private fun OnboardingIntro(onOpenPrivacy: () -> Unit, onDone: () -> Unit) {
                 contentAlignment = Alignment.Center,
             ) { Icon(Icons.Outlined.Lock, null, tint = LL2.OnPrimary, modifier = Modifier.size(18.dp)) }
             Spacer(Modifier.width(10.dp))
-            Text("SpendVault", color = LL2.Text, fontFamily = JakartaSans, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+            Text("CleanSMS", color = LL2.Text, fontFamily = JakartaSans, fontWeight = FontWeight.Bold, fontSize = 18.sp)
             Spacer(Modifier.weight(1f))
             Text(
                 "Skip",
@@ -353,13 +353,13 @@ private fun DefaultSmsRoleScreen(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
         ) {
             Spacer(Modifier.height(8.dp))
-            Heading("Set SpendVault as your SMS app")
+            Heading("Set CleanSMS as your SMS app")
             Spacer(Modifier.height(10.dp))
-            Body("Android only lets one app send and manage texts. Making SpendVault the default unlocks the full experience.")
+            Body("Android only lets one app send and manage texts. Making CleanSMS the default unlocks the full experience.")
             Spacer(Modifier.height(20.dp))
             BenefitCard(
                 listOf(
-                    Benefit(Icons.AutoMirrored.Outlined.Chat, "Send and reply", "Chat from SpendVault, with dual-SIM choice"),
+                    Benefit(Icons.AutoMirrored.Outlined.Chat, "Send and reply", "Chat from CleanSMS, with dual-SIM choice"),
                     Benefit(Icons.Outlined.Inbox, "Organize your inbox", "Pin, archive, mute and mark read in one place"),
                     Benefit(Icons.Outlined.Block, "Block spam", "Silence unwanted senders before they reach you"),
                 ),

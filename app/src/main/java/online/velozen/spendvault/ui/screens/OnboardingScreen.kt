@@ -32,10 +32,10 @@ fun OnboardingScreen(permanentlyDenied: Boolean, onGrant: () -> Unit) {
         ) {
             Text("🔎💸", style = MaterialTheme.typography.headlineLarge)
             Spacer(Modifier.height(16.dp))
-            Text("Welcome to SpendVault", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            Text("Welcome to CleanSMS", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(12.dp))
             Text(
-                "SpendLens reads your bank, UPI and card transaction SMS to build a clear picture " +
+                "CleanSMS reads your bank, UPI and card transaction SMS to build a clear picture " +
                     "of where your money goes.",
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

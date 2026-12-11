@@ -60,7 +60,7 @@ class DefaultSmsRoleManager(context: Context) {
         }
 
     /**
-     * Intent that shows the system "Set SpendVault as default SMS app?" dialog. Launch it with
+     * Intent that shows the system "Set CleanSMS as default SMS app?" dialog. Launch it with
      * `startActivityForResult` / an ActivityResultLauncher, then call [refresh] in the callback
      * (RESULT_OK = granted). Null when the role is unavailable or already held.
      */

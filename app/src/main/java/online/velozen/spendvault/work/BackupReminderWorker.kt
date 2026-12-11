@@ -37,7 +37,7 @@ class BackupReminderWorker(
 
     private fun notifyReminder(context: Context, neverBackedUp: Boolean) {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
-        val title = "Back up your SpendLens data"
+        val title = "Back up your CleanSMS data"
         val text = if (neverBackedUp)
             "You haven't backed up yet. Create an encrypted backup so a reinstall won't lose your history."
         else
@@ -50,7 +50,7 @@ class BackupReminderWorker(
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val notification = NotificationCompat.Builder(context, SpendVaultApp.CHANNEL_TRANSACTIONS)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(R.drawable.ic_stat_cleansms)
             .setContentTitle(title)
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))

@@ -59,7 +59,7 @@ class OtpClipboard(context: Context) {
     }
 
     companion object {
-        const val CLIP_LABEL = "SpendVault OTP"
+        const val CLIP_LABEL = "CleanSMS OTP"
         private const val PREFS = "spendvault_otp_clipboard"
         private const val K_TOKEN = "token"
         internal const val KEY_TOKEN = "token"

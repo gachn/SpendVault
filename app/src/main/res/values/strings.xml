@@ -1,14 +1,14 @@
 <resources>
-    <string name="app_name">SpendVault</string>
+    <string name="app_name">CleanSMS</string>
     <string name="sms_channel_name">Transaction parsing</string>
     <string name="sms_channel_desc">Notifies when new transactions are detected</string>
     <string name="bills_channel_name">Bill reminders</string>
     <string name="bills_channel_desc">Reminds you before recurring bills and subscriptions are due</string>
     <string name="budgets_channel_name">Budget alerts</string>
     <string name="budgets_channel_desc">Warns when a category is on pace to exceed its monthly budget</string>
-    <string name="widget_spend_label">SpendVault — Monthly Spend</string>
-    <string name="widget_spend_desc">Shows your current month spend vs budget at a glance with SpendVault</string>
-    <string name="widget_category_label">SpendVault — Top Categories</string>
-    <string name="widget_category_desc">Shows your top 3 spending categories for the current month with SpendVault</string>
-    <string name="accessibility_service_description">SpendVault accessibility service for enhanced screen reader support</string>
+    <string name="widget_spend_label">CleanSMS — Monthly Spend</string>
+    <string name="widget_spend_desc">Shows your current month spend vs budget at a glance with CleanSMS</string>
+    <string name="widget_category_label">CleanSMS — Top Categories</string>
+    <string name="widget_category_desc">Shows your top 3 spending categories for the current month with CleanSMS</string>
+    <string name="accessibility_service_description">CleanSMS accessibility service for enhanced screen reader support</string>
 </resources>

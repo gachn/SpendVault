@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>CleanSMS monochrome icon (themed icons, notifications)</title>
+  <defs>
+    <mask id="cut" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
+      <g stroke-linejoin="round">
+        <rect x="120" y="150" width="252" height="196" rx="60" fill="#fff"/>
+        <path d="M168 326 L146 404 L234 338 Z" fill="#fff" stroke="#fff" stroke-width="10"/>
+        <rect x="160" y="194" width="172" height="24" rx="12" fill="#000"/>
+        <rect x="160" y="236" width="132" height="24" rx="12" fill="#000"/>
+        <rect x="160" y="278" width="84" height="24" rx="12" fill="#000"/>
+        <path d="M372 106 Q377 145 416 150 Q377 155 372 194 Q367 155 328 150 Q367 145 372 106 Z"
+              fill="#fff" stroke="#000" stroke-width="16" paint-order="stroke"/>
+      </g>
+    </mask>
+  </defs>
+  <rect width="512" height="512" fill="#FFFFFF" mask="url(#cut)"/>
+</svg>

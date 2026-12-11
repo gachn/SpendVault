@@ -61,7 +61,7 @@ fun BillsScreen(vm: BillsViewModel) {
         if (nothing) {
             item {
                 EmptyHint(
-                    "No recurring bills detected yet. SpendLens looks for charges of the same amount " +
+                    "No recurring bills detected yet. CleanSMS looks for charges of the same amount " +
                         "repeating on a schedule — rent, Wi-Fi, subscriptions, insurance, EMIs. They show " +
                         "up after 2–3 payments.",
                 )

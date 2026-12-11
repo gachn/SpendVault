@@ -148,7 +148,7 @@ class MainActivity : FragmentActivity() {
             ) {
                 android.widget.Toast.makeText(
                     this,
-                    "SpendVault is no longer your default SMS app. Switched to read-only mode.",
+                    "CleanSMS is no longer your default SMS app. Switched to read-only mode.",
                     android.widget.Toast.LENGTH_LONG,
                 ).show()
             }
@@ -199,7 +199,7 @@ class MainActivity : FragmentActivity() {
         )
         authInProgress = true
         val info = BiometricPrompt.PromptInfo.Builder()
-            .setTitle("Unlock SpendVault")
+            .setTitle("Unlock CleanSMS")
             .setSubtitle("Authenticate to view your finances")
             .setAllowedAuthenticators(authenticators)
             .apply {
@@ -259,7 +259,7 @@ private fun LockScreen(onUnlock: () -> Unit) {
                 modifier = Modifier.size(56.dp),
             )
             Text(
-                "SpendVault is locked",
+                "CleanSMS is locked",
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,

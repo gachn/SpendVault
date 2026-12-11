@@ -78,7 +78,7 @@ class PatternApplyWorker(
         )
 
         val notification = NotificationCompat.Builder(context, SpendVaultApp.CHANNEL_AI_PATTERNS)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(R.drawable.ic_stat_cleansms)
             .setContentTitle("AI Patterns Applied")
             .setContentText(contentText)
             .setStyle(NotificationCompat.BigTextStyle().bigText(contentText))

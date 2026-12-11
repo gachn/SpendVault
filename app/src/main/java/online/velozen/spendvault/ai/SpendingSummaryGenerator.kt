@@ -36,7 +36,7 @@ object SpendingSummaryGenerator {
         categories: List<CategoryEntity>,
         period: String = "this month",
     ): MaskedPayload = OutboundSanitizer.prompt(OutboundPurpose.AI_SPENDING_RECAP) {
-        instruction("You are a financial insights assistant for SpendVault, a personal expense app.\n")
+        instruction("You are a financial insights assistant for CleanSMS, a personal expense app.\n")
         instruction("Generate a brief, conversational spending summary (2-3 sentences max).\n\n")
 
         data("Spending metrics for $period:\n")

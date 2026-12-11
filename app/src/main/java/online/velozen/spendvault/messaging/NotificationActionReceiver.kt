@@ -30,7 +30,7 @@ class NotificationActionReceiver : BroadcastReceiver() {
                         .cancel(NotificationPolicy.notificationId(threadId))
                     android.widget.Toast.makeText(
                         context,
-                        "SpendVault is no longer your default SMS app. Open the chat to reply.",
+                        "CleanSMS is no longer your default SMS app. Open the chat to reply.",
                         android.widget.Toast.LENGTH_LONG,
                     ).show()
                     return

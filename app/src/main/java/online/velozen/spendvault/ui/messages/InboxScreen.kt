@@ -241,7 +241,7 @@ private fun CompanionBanner(onMakeDefault: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            "Companion mode: replies open your SMS app. Make SpendVault the default to send and get notifications here.",
+            "Companion mode: replies open your SMS app. Make CleanSMS the default to send and get notifications here.",
             color = LL2.TextMuted,
             fontSize = 13.sp,
             modifier = Modifier.weight(1f),

@@ -31,7 +31,7 @@ fun DemoModeScreen(
             TopAppBar(
                 title = { 
                     Text(
-                        "SpendVault Demo Mode",
+                        "CleanSMS Demo Mode",
                         style = MaterialTheme.typography.titleLarge
                     )
                 },

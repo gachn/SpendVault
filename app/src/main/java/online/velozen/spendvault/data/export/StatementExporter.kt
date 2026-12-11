@@ -115,7 +115,7 @@ object StatementExporter {
         fun ensure(space: Float) { if (y + space > PAGE_H - MARGIN) newPage() }
 
         // Header
-        canvas.drawText("SpendLens Statement", MARGIN, y, title); y += 26f
+        canvas.drawText("CleanSMS Statement", MARGIN, y, title); y += 26f
         canvas.drawText(rangeLabel, MARGIN, y, light); y += LINE
         canvas.drawText("Generated ${Dates.date(System.currentTimeMillis())}", MARGIN, y, light); y += LINE + 6f
 

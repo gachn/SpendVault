@@ -35,7 +35,7 @@ object BackupCrypto {
     fun decrypt(blob: ByteArray, password: CharArray): ByteArray {
         val headerLen = MAGIC.size + 1 + SALT_BYTES + IV_BYTES
         require(blob.size > headerLen) { "Backup file is too small" }
-        require(MAGIC.indices.all { blob[it] == MAGIC[it] }) { "Not a SpendLens backup file" }
+        require(MAGIC.indices.all { blob[it] == MAGIC[it] }) { "Not a CleanSMS backup file" }
         var off = MAGIC.size + 1 // skip magic + version byte
         val salt = blob.copyOfRange(off, off + SALT_BYTES); off += SALT_BYTES
         val iv = blob.copyOfRange(off, off + IV_BYTES); off += IV_BYTES

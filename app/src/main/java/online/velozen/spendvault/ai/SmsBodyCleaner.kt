@@ -20,7 +20,7 @@ object SmsBodyCleaner {
      * same [sms] to fill the real values back in on the device.
      */
     fun buildPrompt(sms: MaskedSms): MaskedPayload = OutboundSanitizer.prompt(OutboundPurpose.AI_SMS_CLEAN) {
-        instruction("You are a SMS body cleaner for SpendVault, a personal expense app.\n")
+        instruction("You are a SMS body cleaner for CleanSMS, a personal expense app.\n")
         instruction("Values in braces such as {AMOUNT}, {MERCHANT} or {BAL} are placeholders; keep any you use exactly as written.\n")
         instruction("Clean this bank SMS to make it more readable by:\n")
         instruction("1. Remove bank name prefixes (e.g., 'ICICI Bank', 'HDFC', 'Axis')\n")

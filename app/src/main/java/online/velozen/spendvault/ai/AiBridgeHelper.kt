@@ -19,7 +19,7 @@ object AiBridgeHelper {
     fun copyAndLaunch(context: Context, promptText: String) {
         try {
             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            val clip = ClipData.newPlainText("SpendLens AI Prompt", promptText)
+            val clip = ClipData.newPlainText("CleanSMS AI Prompt", promptText)
             clipboard.setPrimaryClip(clip)
             lastCopiedPrompt = promptText
             AppLog.aiPrompt("clipboard_teach", "manual", promptText)

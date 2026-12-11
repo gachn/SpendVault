@@ -52,7 +52,7 @@ object PromptGenerator {
         private set
 
     fun build(items: List<MaskedSms>): MaskedPayload = OutboundSanitizer.prompt(OutboundPurpose.AI_PATTERN_LEARN) {
-        instruction("You are a parser assistant for SpendVault, an Android app that reads bank and wallet SMS.\n")
+        instruction("You are a parser assistant for CleanSMS, an Android app that reads bank and wallet SMS.\n")
         instruction(
             "Personal details in each SMS were replaced on the device with placeholders in braces: " +
                 "{AMOUNT} amount, {BAL} balance, {ACCT} account or card, {MERCHANT} shop or business, " +

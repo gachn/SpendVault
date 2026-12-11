@@ -71,7 +71,7 @@ class OpenRouterClient {
                     setRequestProperty("Accept", "application/json")
                     // Optional attribution headers OpenRouter uses for ranking.
                     setRequestProperty("HTTP-Referer", "https://spendlens.app")
-                    setRequestProperty("X-Title", "SpendLens")
+                    setRequestProperty("X-Title", "CleanSMS")
                 }
                 conn = localConn
                 localConn.outputStream.use { it.write(body) }
@@ -129,7 +129,7 @@ class OpenRouterClient {
                 setRequestProperty("Accept", "application/json")
                 apiKey?.takeIf { it.isNotBlank() }?.let { setRequestProperty("Authorization", "Bearer $it") }
                 setRequestProperty("HTTP-Referer", "https://spendlens.app")
-                setRequestProperty("X-Title", "SpendLens")
+                setRequestProperty("X-Title", "CleanSMS")
             }
             val code = conn.responseCode
             if (code !in 200..299) return@withContext emptyList()

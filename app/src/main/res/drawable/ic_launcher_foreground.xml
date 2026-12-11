@@ -1,44 +1,57 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  CleanSMS mark: off-white message bubble holding three sorted rows
+  (debit coral, credit green, OTP lavender) with a mint sparkle cut into
+  its top-right corner. Source art: branding/cleansms/icon.svg (512 grid).
+
+  The 512 design grid is mapped onto the 72dp visible area of the 108dp
+  adaptive canvas (scale 72/512, offset 18), so the mark stays inside the
+  66dp safe circle on every launcher mask.
+-->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!--
-      SpendVault logo: magnifying glass with a bar chart inside.
-      Built entirely from <path> elements (VectorDrawable does NOT
-      support <rect>/<circle>). Centered within the adaptive-icon
-      safe zone (~72dp around centre 54,54).
-    -->
 
-    <!-- Handle (cyan), drawn first so the lens sits on top of it -->
-    <path
-        android:strokeColor="#57f1db"
-        android:strokeWidth="7"
-        android:strokeLineCap="round"
-        android:pathData="M61,61 L78,78" />
+    <group
+        android:scaleX="0.140625"
+        android:scaleY="0.140625"
+        android:translateX="18"
+        android:translateY="18">
 
-    <!-- Outer ring: filled cyan circle, r=23 @ (46,46) -->
-    <path
-        android:fillColor="#57f1db"
-        android:pathData="M46,23 a23,23 0 1,0 0.01,0 z" />
+        <!-- Bubble body -->
+        <path
+            android:fillColor="#F4F7F6"
+            android:pathData="M180,150 H312 A60,60 0 0 1 372,210 V286 A60,60 0 0 1 312,346 H180 A60,60 0 0 1 120,286 V210 A60,60 0 0 1 180,150 Z" />
 
-    <!-- Lens glass: white inner circle, r=18 @ (46,46) -->
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M46,28 a18,18 0 1,0 0.01,0 z" />
+        <!-- Bubble tail -->
+        <path
+            android:fillColor="#F4F7F6"
+            android:strokeColor="#F4F7F6"
+            android:strokeWidth="10"
+            android:strokeLineJoin="round"
+            android:pathData="M168,326 L146,404 L234,338 Z" />
 
-    <!-- Bar chart inside the lens (cyan), baseline y=56 -->
-    <path
-        android:fillColor="#57f1db"
-        android:pathData="M37,46 h3.5 v10 h-3.5 z" />
-    <path
-        android:fillColor="#57f1db"
-        android:pathData="M42.5,42 h3.5 v14 h-3.5 z" />
-    <path
-        android:fillColor="#57f1db"
-        android:pathData="M48,38 h3.5 v18 h-3.5 z" />
-    <path
-        android:fillColor="#57f1db"
-        android:pathData="M53.5,34 h3.5 v22 h-3.5 z" />
+        <!-- Sorted rows: debit, credit, OTP -->
+        <path
+            android:fillColor="#FF6B6B"
+            android:pathData="M172,194 H320 A12,12 0 0 1 320,218 H172 A12,12 0 0 1 172,194 Z" />
+        <path
+            android:fillColor="#1FBF8A"
+            android:pathData="M172,236 H280 A12,12 0 0 1 280,260 H172 A12,12 0 0 1 172,236 Z" />
+        <path
+            android:fillColor="#8E8BFF"
+            android:pathData="M172,278 H232 A12,12 0 0 1 232,302 H172 A12,12 0 0 1 172,278 Z" />
+
+        <!-- Gap ring around the sparkle, same colour as the icon background -->
+        <path
+            android:fillColor="#131313"
+            android:pathData="M372,94 Q381,141 428,150 Q381,159 372,206 Q363,159 316,150 Q363,141 372,94 Z" />
+
+        <!-- Sparkle -->
+        <path
+            android:fillColor="#57F1DB"
+            android:pathData="M372,106 Q377,145 416,150 Q377,155 372,194 Q367,155 328,150 Q367,145 372,106 Z" />
+    </group>
 </vector>

@@ -352,7 +352,7 @@ fun SettingsHomeScreen(
 
             item {
                 Text(
-                    "SpendVault ${BuildConfig.VERSION_NAME}",
+                    "CleanSMS ${BuildConfig.VERSION_NAME}",
                     color = LL2.TextMuted,
                     fontSize = 12.sp,
                     modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),

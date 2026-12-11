@@ -200,7 +200,7 @@ fun SettingsScreen(
                                     Column(Modifier.weight(1f).padding(end = 12.dp)) {
                                         Text("Dynamic colour", style = MaterialTheme.typography.bodyLarge)
                                         Text(
-                                            "Match your wallpaper (Material You) instead of the SpendVault palette.",
+                                            "Match your wallpaper (Material You) instead of the CleanSMS palette.",
                                             style = MaterialTheme.typography.labelMedium,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
@@ -229,7 +229,7 @@ fun SettingsScreen(
                                 Column(Modifier.weight(1f).padding(end = 12.dp)) {
                                     Text("App lock", style = MaterialTheme.typography.bodyLarge)
                                     Text(
-                                        "Require fingerprint, face or device PIN to open SpendLens.",
+                                        "Require fingerprint, face or device PIN to open CleanSMS.",
                                         style = MaterialTheme.typography.labelMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
@@ -344,7 +344,7 @@ fun SettingsScreen(
                         Column {
                             Text(
                                 "Encrypted, offline backup. Choose a password — it's the only way to restore, " +
-                                    "and SpendLens can't recover it. Nothing is uploaded.",
+                                    "and CleanSMS can't recover it. Nothing is uploaded.",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -566,7 +566,7 @@ fun SettingsScreen(
                                     Text("Use AI (OpenRouter) - Managed by Remote Config", style = MaterialTheme.typography.bodyLarge)
                                     Text(
                                         "Generate SMS parsing patterns and consolidate merchant names with an " +
-                                            "AI model. When off, SpendLens uses the on-device / copy-to-clipboard " +
+                                            "AI model. When off, CleanSMS uses the on-device / copy-to-clipboard " +
                                             "flow. Sends SMS templates and merchant names to OpenRouter. " +
                                             "AI enablement is managed via Firebase Remote Config.",
                                         style = MaterialTheme.typography.labelMedium,

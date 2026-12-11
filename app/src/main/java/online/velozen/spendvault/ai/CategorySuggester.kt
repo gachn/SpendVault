@@ -29,7 +29,7 @@ object CategorySuggester {
      */
     fun buildPrompt(merchants: List<String>, categories: List<Pair<Long, String>>): MaskedPayload =
         OutboundSanitizer.prompt(OutboundPurpose.AI_CATEGORIZE) {
-        instruction("You are a transaction-categorisation assistant for SpendVault, a personal expense app.\n")
+        instruction("You are a transaction-categorisation assistant for CleanSMS, a personal expense app.\n")
         instruction("Assign each merchant below to the single best-fitting category.\n\n")
         instruction("Categories (use the numeric id, never invent new ones):\n")
         categories.forEach { (id, name) -> instruction("- $id: ").data(name).instruction("\n") }
