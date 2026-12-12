@@ -34,7 +34,6 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     env:
-      GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/sa.json
       MIN_INSTALLS: ${{ inputs.min_installs || '3' }}
     defaults:
       run:
@@ -56,7 +55,11 @@ jobs:
       - name: Write service account
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-        run: printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$GOOGLE_APPLICATION_CREDENTIALS"
+        # The runner context is not available in job-level env, so the path is exported here.
+        run: |
+          creds="$RUNNER_TEMP/sa.json"
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$creds"
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$creds" >> "$GITHUB_ENV"
 
       - name: Collect votes and draft packs
         run: node registry.mjs collect
@@ -94,4 +97,4 @@ jobs:
 
       - name: Remove credentials
         if: always()
-        run: rm -f "$GOOGLE_APPLICATION_CREDENTIALS" ../../app/google-services.json
+        run: rm -f "$RUNNER_TEMP/sa.json" ../../app/google-services.json
