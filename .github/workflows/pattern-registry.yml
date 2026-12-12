@@ -61,6 +61,11 @@ jobs:
           printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$creds"
           echo "GOOGLE_APPLICATION_CREDENTIALS=$creds" >> "$GITHUB_ENV"
 
+      # Rules and the votes.createdAt index go first: collect's query needs the index.
+      - name: Deploy Firestore rules and indexes
+        working-directory: firebase
+        run: npx --yes firebase-tools@13 deploy --only firestore:rules,firestore:indexes --project spendlens-95211 --non-interactive
+
       - name: Collect votes and draft packs
         run: node registry.mjs collect
 
@@ -91,9 +96,9 @@ jobs:
       - name: Build published packs
         run: node registry.mjs publish
 
-      - name: Deploy hosting, Firestore rules and indexes
+      - name: Deploy packs to Hosting
         working-directory: firebase
-        run: npx --yes firebase-tools@13 deploy --only hosting,firestore:rules,firestore:indexes --project spendlens-95211 --non-interactive
+        run: npx --yes firebase-tools@13 deploy --only hosting --project spendlens-95211 --non-interactive
 
       - name: Remove credentials
         if: always()

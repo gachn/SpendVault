@@ -51,12 +51,24 @@ async function collect() {
 
   const votes = [];
   let last = null;
+  let indexReady = true;
   for (;;) {
     let q = db.collectionGroup('votes')
       .where('createdAt', '>', since).where('createdAt', '<=', until)
       .orderBy('createdAt').limit(PAGE);
     if (last) q = q.startAfter(last);
-    const snap = await q.get();
+    let snap;
+    try {
+      snap = await q.get();
+    } catch (e) {
+      // FAILED_PRECONDITION: the votes.createdAt index is still building (first deploy). Read
+      // nothing and keep the watermark, so these votes are counted on the next run.
+      if (e.code !== 9) throw e;
+      console.warn(`votes index not ready, skipping vote collection this run: ${e.details ?? e.message}`);
+      indexReady = false;
+      votes.length = 0;
+      break;
+    }
     for (const d of snap.docs) {
       const parent = d.ref.parent.parent;
       if (!parent || parent.parent.id !== SUBMISSIONS) continue;
@@ -70,7 +82,7 @@ async function collect() {
   const { changed, refused } = tally(tallies, votes);
   await commitInBatches([
     ...[...changed].map(([id, t]) => (b) => b.set(db.collection(TALLIES).doc(id), t)),
-    (b) => b.set(metaRef, { lastVoteAt: until }, { merge: true }),
+    ...(indexReady ? [(b) => b.set(metaRef, { lastVoteAt: until }, { merge: true })] : []),
   ]);
   for (const [id, t] of changed) tallies.set(id, t);
 
