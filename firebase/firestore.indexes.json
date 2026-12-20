@@ -1,5 +1,14 @@
 {
-  "indexes": [],
+  "indexes": [
+    {
+      "collectionGroup": "public_patterns",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "senderName", "order": "ASCENDING" },
+        { "fieldPath": "qualityScore", "order": "ASCENDING" }
+      ]
+    }
+  ],
   "fieldOverrides": [
     {
       "collectionGroup": "votes",
