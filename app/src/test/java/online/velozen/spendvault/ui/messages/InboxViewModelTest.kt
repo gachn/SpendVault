@@ -101,6 +101,32 @@ class InboxViewModelTest {
         assertFalse(vm.state.value.rows.any { it.threadId == 2L })
     }
 
+    @Test fun unreadOnly_combinesWithTab() = runTest(dispatcher) {
+        seed()
+        val vm = InboxViewModel(store)
+        vm.setUnreadOnly(true)
+        runCurrent()
+        assertEquals(listOf(2L, 1L), vm.state.value.rows.map { it.threadId })
+        vm.selectTab(InboxTab.PERSONAL)
+        runCurrent()
+        assertEquals(listOf(1L), vm.state.value.rows.map { it.threadId })
+        vm.setUnreadOnly(false)
+        runCurrent()
+        assertEquals(listOf(4L, 1L), vm.state.value.rows.map { it.threadId })
+    }
+
+    @Test fun markAllRead_marksUnreadOfCurrentTabOnly() = runTest(dispatcher) {
+        seed()
+        val vm = InboxViewModel(store)
+        runCurrent()
+        assertEquals(2, vm.state.value.unreadInView)
+        vm.markAllRead()
+        runCurrent()
+        // Spam (3) is outside the All tab and stays unread.
+        assertEquals(setOf("read 1", "read 2"), store.calls.toSet())
+        assertEquals(0, vm.state.value.unreadInView)
+    }
+
     @Test fun notSpam_movesSenderToPersonal() = runTest(dispatcher) {
         seed()
         val vm = InboxViewModel(store, InboxFolder.SPAM_BLOCKED)

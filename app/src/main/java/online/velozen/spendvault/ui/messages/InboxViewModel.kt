@@ -54,6 +54,10 @@ data class TabCount(val tab: InboxTab, val unread: Int)
 data class InboxUiState(
     val folder: InboxFolder = InboxFolder.INBOX,
     val selectedTab: InboxTab = InboxTab.ALL,
+    /** Inbox shows only conversations with unread messages (combined with [selectedTab]). */
+    val unreadOnly: Boolean = false,
+    /** Unread conversations in the current list before the unread filter; drives "Mark all as read". */
+    val unreadInView: Int = 0,
     val tabs: List<TabCount> = InboxTab.entries.map { TabCount(it, 0) },
     val rows: List<ConversationRow> = emptyList(),
     /** Spam & blocked screen: the blocked section (rows holds the spam section). */
@@ -92,6 +96,8 @@ object InboxFilter {
     fun inbox(rows: List<ConversationRow>, tab: InboxTab): List<ConversationRow> =
         rows.filter { !it.isArchived && !it.isBlocked && matches(it, tab) }
 
+    fun unread(rows: List<ConversationRow>): List<ConversationRow> = rows.filter { it.unreadCount > 0 }
+
     fun archived(rows: List<ConversationRow>): List<ConversationRow> =
         rows.filter { it.isArchived && !it.isBlocked }
 
@@ -129,6 +135,7 @@ class InboxViewModel(
 
     private val folderFlow = MutableStateFlow(folder)
     private val tab = MutableStateFlow(InboxTab.ALL)
+    private val unreadOnly = MutableStateFlow(false)
     private val hidden = MutableStateFlow<Set<Long>>(emptySet())
     private val pendingDelete = MutableStateFlow<Long?>(null)
     private var deleteJob: Job? = null
@@ -136,20 +143,25 @@ class InboxViewModel(
     val state: StateFlow<InboxUiState> = combine(
         store.observeConversations(),
         folderFlow,
-        tab,
+        combine(tab, unreadOnly, ::Pair),
         hidden,
         pendingDelete,
-    ) { all, folder, selected, hiddenIds, pending ->
+    ) { all, folder, (selected, onlyUnread), hiddenIds, pending ->
         val rows = InboxFilter.sorted(all.map(InboxFilter::toRow).filter { it.threadId !in hiddenIds })
         when (folder) {
-            InboxFolder.INBOX -> InboxUiState(
-                folder = folder,
-                selectedTab = selected,
-                tabs = InboxFilter.tabCounts(rows),
-                rows = InboxFilter.inbox(rows, selected),
-                pendingDeleteThreadId = pending,
-                loaded = true,
-            )
+            InboxFolder.INBOX -> {
+                val tabRows = InboxFilter.inbox(rows, selected)
+                InboxUiState(
+                    folder = folder,
+                    selectedTab = selected,
+                    unreadOnly = onlyUnread,
+                    unreadInView = tabRows.count { it.unreadCount > 0 },
+                    tabs = InboxFilter.tabCounts(rows),
+                    rows = if (onlyUnread) InboxFilter.unread(tabRows) else tabRows,
+                    pendingDeleteThreadId = pending,
+                    loaded = true,
+                )
+            }
             InboxFolder.ARCHIVED -> InboxUiState(
                 folder = folder,
                 rows = InboxFilter.archived(rows),
@@ -167,6 +179,19 @@ class InboxViewModel(
     }.stateIn(viewModelScope, SharingStarted.Eagerly, InboxUiState(folder = folder))
 
     fun selectTab(t: InboxTab) { tab.value = t }
+
+    fun setUnreadOnly(only: Boolean) { unreadOnly.value = only }
+
+    /**
+     * Marks every unread conversation of the current tab read. Goes through [ConversationStore.markRead]
+     * per thread so notifications are cleared and the telephony provider stays in sync.
+     */
+    fun markAllRead() {
+        // rows is the current tab (optionally unread-filtered); its unread subset is the same either way.
+        val ids = InboxFilter.unread(state.value.rows).map { it.threadId }
+        if (ids.isEmpty()) return
+        launch { ids.forEach { store.markRead(it) } }
+    }
 
     fun setPinned(threadId: Long, pinned: Boolean) = launch { store.setPinned(threadId, pinned) }
     fun setMuted(threadId: Long, muted: Boolean) = launch { store.setMuted(threadId, muted) }

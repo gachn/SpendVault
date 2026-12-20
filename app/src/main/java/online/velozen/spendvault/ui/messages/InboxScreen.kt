@@ -109,6 +109,12 @@ fun InboxScreen(
                 Box {
                     online.velozen.spendvault.ui.components.HeaderAction(Icons.Filled.MoreVert, "More") { menuOpen = true }
                     DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        DropdownMenuItem(
+                            text = { Text("Mark all as read") },
+                            leadingIcon = { Icon(Icons.Filled.MarkChatRead, null) },
+                            enabled = state.unreadInView > 0,
+                            onClick = { menuOpen = false; vm.markAllRead() },
+                        )
                         DropdownMenuItem(text = { Text("Archived") }, onClick = { menuOpen = false; onArchived() })
                         DropdownMenuItem(text = { Text("Spam & blocked") }, onClick = { menuOpen = false; onSpamBlocked() })
                     }
@@ -128,6 +134,24 @@ fun InboxScreen(
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                item(key = "unread-only") {
+                    FilterChip(
+                        selected = state.unreadOnly,
+                        onClick = { vm.setUnreadOnly(!state.unreadOnly) },
+                        label = { Text("Unread") },
+                        leadingIcon = { Icon(Icons.Filled.MarkChatUnread, null, modifier = Modifier.size(16.dp)) },
+                        shape = LL2.RadiusChip,
+                        colors = FilterChipDefaults.filterChipColors(
+                            containerColor = LL2.Surface1,
+                            labelColor = LL2.TextMuted,
+                            iconColor = LL2.TextMuted,
+                            selectedContainerColor = LL2.Primary,
+                            selectedLabelColor = LL2.OnPrimary,
+                            selectedLeadingIconColor = LL2.OnPrimary,
+                        ),
+                        modifier = Modifier.heightIn(min = 36.dp),
+                    )
+                }
                 items(state.tabs, key = { it.tab.name }) { tc ->
                     val selected = tc.tab == state.selectedTab
                     FilterChip(
@@ -148,7 +172,12 @@ fun InboxScreen(
             ConversationList(
                 rows = state.rows,
                 loaded = state.loaded,
-                emptyText = if (state.selectedTab == InboxTab.ALL) "No conversations yet" else "Nothing in ${state.selectedTab.label}",
+                emptyText = when {
+                    state.unreadOnly && state.selectedTab == InboxTab.ALL -> "No unread conversations"
+                    state.unreadOnly -> "Nothing unread in ${state.selectedTab.label}"
+                    state.selectedTab == InboxTab.ALL -> "No conversations yet"
+                    else -> "Nothing in ${state.selectedTab.label}"
+                },
                 vm = vm,
                 onOpenThread = onOpenThread,
                 onOpenTransaction = onOpenTransaction,
