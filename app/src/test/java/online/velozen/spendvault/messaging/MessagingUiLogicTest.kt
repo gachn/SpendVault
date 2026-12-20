@@ -70,6 +70,13 @@ class MessagingUiLogicTest {
         assertNotEquals(NotificationPolicy.notificationId(1), NotificationPolicy.notificationId(2))
     }
 
+    @Test fun notificationPolicy_counterpartyLine() {
+        assertEquals("from Asha", NotificationPolicy.counterpartyLine("CREDIT", "Asha", "HDFC Bank"))
+        assertEquals("to Swiggy", NotificationPolicy.counterpartyLine("DEBIT", " Swiggy ", "HDFC Bank"))
+        assertEquals("HDFC Bank", NotificationPolicy.counterpartyLine("DEBIT", "Unknown", "HDFC Bank"))
+        assertEquals("HDFC Bank", NotificationPolicy.counterpartyLine("CREDIT", null, "HDFC Bank"))
+    }
+
     @Test fun smsSegments() {
         assertEquals(1, SmsSegments.estimate("a".repeat(160)))
         assertEquals(2, SmsSegments.estimate("a".repeat(161)))

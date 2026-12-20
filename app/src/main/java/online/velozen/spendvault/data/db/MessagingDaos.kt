@@ -102,7 +102,7 @@ interface MessageDao {
 
     /** Messages of a thread joined with the transaction they were parsed into (if any). */
     @Query(
-        "SELECT m.*, t.amountMinor AS txnAmountMinor, t.direction AS txnDirection, t.currency AS txnCurrency " +
+        "SELECT m.*, t.amountMinor AS txnAmountMinor, t.direction AS txnDirection, t.currency AS txnCurrency, t.counterparty AS txnCounterparty " +
             "FROM messages m LEFT JOIN transactions t ON t.id = m.transactionId " +
             "WHERE m.threadId = :threadId ORDER BY m.timestamp ASC, m.id ASC",
     )
@@ -116,7 +116,7 @@ interface MessageDao {
     suspend fun unreadIncoming(threadId: Long, limit: Int): List<MessageEntity>
 
     @Query(
-        "SELECT m.*, t.amountMinor AS txnAmountMinor, t.direction AS txnDirection, t.currency AS txnCurrency " +
+        "SELECT m.*, t.amountMinor AS txnAmountMinor, t.direction AS txnDirection, t.currency AS txnCurrency, t.counterparty AS txnCounterparty " +
             "FROM messages m LEFT JOIN transactions t ON t.id = m.transactionId WHERE m.id = :id",
     )
     suspend fun getWithTxn(id: Long): MessageWithTxn?
@@ -163,6 +163,8 @@ data class MessageWithTxn(
     /** "DEBIT" / "CREDIT" (TransactionEntity.direction). */
     val txnDirection: String?,
     val txnCurrency: String?,
+    /** Merchant / payee / payer of that transaction (finance notification "from X"). */
+    val txnCounterparty: String? = null,
 )
 
 /** A conversation plus the transaction linked to its newest message (inbox amount chip, TXN-3). */

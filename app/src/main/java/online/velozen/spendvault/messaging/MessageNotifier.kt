@@ -21,6 +21,7 @@ import androidx.core.content.ContextCompat
 import online.velozen.spendvault.MainActivity
 import online.velozen.spendvault.R
 import online.velozen.spendvault.data.db.MessageDirection
+import online.velozen.spendvault.ui.txn.TxnFormat
 
 /**
  * Message notifications (SPEC MSG-8, §8.3 "NotificationBuilder"): one channel per category,
@@ -73,11 +74,21 @@ class MessageNotifier(
             NotificationPolicy.amountLabel(txn.txnDirection, amt, txn.txnCurrency, latest.body)
         }
         val color = NotificationPolicy.amountColor(txn?.txnDirection, latest.body)
+        // Finance SMS stay compact: amount + who, never the SMS text (tap opens the thread).
+        val isFinance = amountLabel != null || category == MessageCategory.TRANSACTIONS
+        val counterparty = TxnFormat.counterparty(txn?.txnCounterparty)
 
-        // Transaction SMS (TXN-2): coloured "₹2,340 debited" title, sender as sub-text, SMS as
-        // expandable text. Everything else: a MessagingStyle conversation.
-        val style: NotificationCompat.Style = if (amountLabel != null) {
-            NotificationCompat.BigTextStyle().bigText(latest.body)
+        // Transaction SMS (TXN-2): coloured "₹2,340 debited" title, "to Swiggy" / "from Asha"
+        // as text, bank as sub-text. Not parsed yet (finance worker still running): sender plus
+        // a neutral line, refreshed silently once the amount lands. Everything else: a
+        // MessagingStyle conversation.
+        val contentText: String = when {
+            amountLabel != null -> NotificationPolicy.counterpartyLine(txn?.txnDirection, counterparty, title)
+            isFinance -> "New transaction · tap to view"
+            else -> latest.body
+        }
+        val style: NotificationCompat.Style? = if (isFinance) {
+            null
         } else {
             val sender = Person.Builder().setName(title).setKey(latest.address).build()
             val me = Person.Builder().setName("You").build()
@@ -101,7 +112,7 @@ class MessageNotifier(
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setStyle(style)
             .setContentTitle(contentTitle)
-            .setContentText(latest.body)
+            .setContentText(contentText)
             .setWhen(latest.timestamp)
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
@@ -110,7 +121,8 @@ class MessageNotifier(
             .setSilent(!alert)
         if (NotificationPolicy.canReply(latest.address)) builder.addAction(replyAction(threadId, latest.address))
         builder.addAction(markReadAction(threadId))
-        if (amountLabel != null) builder.setSubText(title)
+        // Bank as sub-text only when the text line names someone else (else it'd repeat).
+        if (amountLabel != null && counterparty != null) builder.setSubText(title)
         if (color != null) builder.setColor(color)
         runCatching { manager.notify(id, builder.build()) }
     }
