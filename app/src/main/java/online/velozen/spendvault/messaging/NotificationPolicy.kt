@@ -47,6 +47,19 @@ object NotificationPolicy {
     fun amountLabel(direction: String?, amountMinor: Long, currency: String?, body: String? = null): String? =
         TxnFormat.shortText(amountMinor, currency, direction, TxnFormat.outcomeOf(body))
 
+    /**
+     * Second line of a finance notification: "from Asha" for money in, "to Swiggy" for money
+     * out. Falls back to the sender (bank) name when the parser found no counterparty.
+     */
+    fun counterpartyLine(direction: String?, counterparty: String?, sender: String): String {
+        val who = TxnFormat.counterparty(counterparty) ?: return sender
+        return when (direction) {
+            "CREDIT" -> "from $who"
+            "DEBIT" -> "to $who"
+            else -> who
+        }
+    }
+
     /** ARGB colour for a transaction (credit / refund #34D399, debit #FF6B6B, failed grey); null if unknown. */
     fun amountColor(direction: String?, body: String? = null): Int? {
         val tone = TxnFormat.tone(direction, TxnFormat.outcomeOf(body))
