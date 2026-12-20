@@ -89,7 +89,8 @@ jobs:
           PACK_DRAFTS_DIR: ${{ github.workspace }}/firebase/registry/out/drafts
         run: |
           echo "$GOOGLE_SERVICES_JSON" > app/google-services.json
-          ./gradlew :app:testDebugUnitTest --tests '*DraftPackVerifierTest*' --tests '*TemplateSubmissionParityTest*' --no-daemon
+          # gradle.properties pins a Windows JDK path for local builds; use the runner's JDK here.
+          ./gradlew -Dorg.gradle.java.home="$JAVA_HOME" :app:testDebugUnitTest --tests '*DraftPackVerifierTest*' --tests '*TemplateSubmissionParityTest*' --no-daemon
           test -f "$PACK_DRAFTS_DIR/rejected.json"
           echo "Rejected by the app verifier: $(cat "$PACK_DRAFTS_DIR/rejected.json")"
 
