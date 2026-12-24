@@ -6,6 +6,8 @@ import online.velozen.spendvault.data.db.MessageEntity
 import online.velozen.spendvault.data.db.TxnWithCategory
 import online.velozen.spendvault.inbox.SenderId
 import online.velozen.spendvault.messaging.MessageCategory
+import online.velozen.spendvault.otp.OtpDetector
+import online.velozen.spendvault.otp.OtpFormat
 import online.velozen.spendvault.parser.BalanceUpdateParser
 import online.velozen.spendvault.parser.CardBillParser
 import java.time.Instant
@@ -50,6 +52,14 @@ sealed interface SmartBubble {
         val balanceText: String,
         val isCard: Boolean,
     ) : SmartBubble
+
+    /** OTP-1: one-time code, lavender. */
+    data class Otp(
+        val code: String,
+        val issuer: String?,
+        /** "Login" / "Payment" / "Delivery" ... */
+        val purpose: String,
+    ) : SmartBubble
 }
 
 enum class BillStatus(val label: String) { DUE("Due"), PAID("Paid"), OVERDUE("Overdue") }
@@ -90,6 +100,7 @@ object SmartBubbleMapper {
     ): SmartBubble? {
         if (message.direction != MessageDirection.IN) return null
         if (txn != null) return txnBubble(txn, message.body)
+        otpBubble(message)?.let { return it }
         if (!isFinancialSender(message)) return null
         CardBillParser.parse(message.address, message.body, message.timestamp)?.let { bill ->
             if (bill.totalDueMinor <= 0) return@let
@@ -133,6 +144,16 @@ object SmartBubbleMapper {
     }
 
     /**
+     * Only for messages saved as an OTP or filed as one, so a PIN code in a chat stays plain. The
+     * code is read from the text: the thread keeps it after the OTP itself has been cleaned up.
+     */
+    private fun otpBubble(message: MessageEntity): SmartBubble.Otp? {
+        if (message.otpId == null && message.category != MessageCategory.OTP) return null
+        val otp = OtpDetector.detect(message.body, message.address, message.timestamp) ?: return null
+        return SmartBubble.Otp(code = otp.code, issuer = otp.issuer, purpose = OtpFormat.purposeLabel(otp.purpose))
+    }
+
+    /**
      * Paid when the stored bill for this card is this statement and a payment was detected;
      * otherwise Due / Overdue from the due date — but only for the card's current statement
      * (older statements were superseded, so their state is unknown and no status is shown).
@@ -148,7 +169,7 @@ object SmartBubbleMapper {
             (message.rawSmsId != null && stored.rawSmsId == message.rawSmsId) ||
             stored.statementAt <= message.timestamp
         if (!isCurrent) return null
-        if (stored != null && stored.paidAt != null && stored.paidAt >= stored.statementAt) return BillStatus.PAID
+        if (stored != null && stored.paidAt != null && stored.paidAt >= stored.statementAt && stored.isFullyPaid) return BillStatus.PAID
         val due = dueDate ?: return BillStatus.DUE
         val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
         val dueDay = Instant.ofEpochMilli(due).atZone(zone).toLocalDate()

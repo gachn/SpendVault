@@ -39,12 +39,25 @@ import online.velozen.spendvault.parser.SenderPattern
 import online.velozen.spendvault.privacy.PatternTemplate
 import online.velozen.spendvault.parser.MerchantEchoDetector
 import online.velozen.spendvault.parser.MerchantExtractor
+import online.velozen.spendvault.parser.MerchantNormalizer
 import online.velozen.spendvault.parser.PatternEngine
-import online.velozen.spendvault.parser.SelfTransferDetector
+import online.velozen.spendvault.parser.BankSmsReader
+import online.velozen.spendvault.parser.CardPayments
+import online.velozen.spendvault.parser.FlowInput
+import online.velozen.spendvault.parser.InvestmentPayee
+import online.velozen.spendvault.parser.MerchantReceipt
+import online.velozen.spendvault.parser.MoneyFlowLinker
+import online.velozen.spendvault.parser.OwnIdentity
+import online.velozen.spendvault.parser.SmsKind
+import online.velozen.spendvault.parser.model.ParsedTransaction
+import online.velozen.spendvault.data.DefaultCategories
 import online.velozen.spendvault.parser.model.CompiledPattern
 import online.velozen.spendvault.parser.model.MatchResult
 import online.velozen.spendvault.parser.model.SmsMessage
 import online.velozen.spendvault.parser.model.TxnDirection
+import online.velozen.spendvault.parser.model.Channel
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -165,7 +178,14 @@ class SmsProcessor(
         }
     }
 
-    suspend fun process(msg: SmsMessage): TransactionEntity? {
+    /**
+     * Held while one message is stored and parsed. The live receiver and the inbox sync run at the
+     * same time, and without this the sync could pick up a row the receiver is still parsing and
+     * record the same payment twice.
+     */
+    private val ingestLock = Mutex()
+
+    suspend fun process(msg: SmsMessage): TransactionEntity? = ingestLock.withLock {
         val hash = Hashing.contentHash(msg.sender, msg.body)
         val rawId = rawDao.insertIgnore(
             RawSmsEntity(
@@ -176,8 +196,8 @@ class SmsProcessor(
                 status = RawStatus.PENDING,
             ),
         )
-        if (rawId == -1L) return null // identical SMS already ingested
-        return classifyAndParse(rawId, msg)
+        // -1: identical SMS already ingested
+        if (rawId == -1L) null else classifyAndParse(rawId, msg)
     }
 
     /**
@@ -190,7 +210,12 @@ class SmsProcessor(
         val stranded = rawDao.listByStatus(RawStatus.PENDING)
         for (raw in stranded) {
             try {
-                classifyAndParse(raw.id, SmsMessage(sender = raw.sender, body = raw.body, receivedAt = raw.receivedAt))
+                ingestLock.withLock {
+                    // Someone else may have finished it since the list was read.
+                    if (rawDao.getById(raw.id)?.status == RawStatus.PENDING) {
+                        classifyAndParse(raw.id, SmsMessage(sender = raw.sender, body = raw.body, receivedAt = raw.receivedAt))
+                    }
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -260,9 +285,39 @@ class SmsProcessor(
         return runRegexPipeline(rawId, msg)
     }
 
+    /**
+     * True unless the message is one that never records money moving: failed the generic body
+     * filter, or a known bank layout for reminders, failures and repeat confirmations.
+     */
+    private fun recordsTransaction(msg: SmsMessage): Boolean {
+        val read = BankSmsReader.read(msg.body) ?: return FinancialSmsFilter.isFinancial(msg) && !MerchantReceipt.matches(msg)
+        return read.kind != SmsKind.NOT_A_TRANSACTION
+    }
+
+    /** Known bank layouts first (exact fields), then the learned and built-in regex patterns. */
+    private fun match(msg: SmsMessage, patterns: List<CompiledPattern>): MatchResult? {
+        val read = BankSmsReader.read(msg.body) ?: return engine.match(msg, patterns, primaryCurrency())
+        if (read.kind == SmsKind.NOT_A_TRANSACTION) return null
+        return MatchResult(
+            patternId = 0,
+            transaction = ParsedTransaction(
+                amountMinor = read.amountMinor,
+                currency = read.currency,
+                direction = read.direction,
+                accountKey = read.accountKey ?: "Unknown",
+                counterparty = read.party ?: read.otherAccount?.let { "A/c $it" } ?: "Unknown",
+                balanceMinor = null,
+                referenceId = read.reference,
+                occurredAt = msg.receivedAt,
+                channel = read.channel,
+            ),
+            read = read,
+        )
+    }
+
     /** Free (and AI-fallback) path: body filter → promo guard → regex match → persist. */
     private suspend fun runRegexPipeline(rawId: Long, msg: SmsMessage): TransactionEntity? {
-        if (!FinancialSmsFilter.isFinancial(msg)) {
+        if (!recordsTransaction(msg)) {
             rawDao.updateStatus(rawId, RawStatus.IGNORED, null)
             return null
         }
@@ -274,13 +329,13 @@ class SmsProcessor(
             return null
         }
 
-        var result = engine.match(msg, patternRepo.compiled(), primaryCurrency())
+        var result = match(msg, patternRepo.compiled())
         var patternId = result?.patternId
 
         if (result == null) {
             patternId = tryLearnPattern(rawId, msg)
             if (patternId != null) {
-                result = engine.match(msg, patternRepo.compiled(), primaryCurrency())
+                result = match(msg, patternRepo.compiled())
             }
         }
 
@@ -291,7 +346,7 @@ class SmsProcessor(
 
         patternId?.takeIf { it > 0 }?.let { patternRepo.incrementMatch(it) }
         val txn = persistTransaction(rawId, msg, result)
-        rawDao.updateStatus(rawId, RawStatus.PARSED, patternId)
+        rawDao.updateStatus(rawId, RawStatus.PARSED, patternId?.takeIf { it > 0 })
         return txn.takeIf { !it.isDuplicate }
     }
 
@@ -321,7 +376,7 @@ class SmsProcessor(
             validateAndSavePattern(msg, it, result.senderRegex, result.name ?: "AI-learned pattern", viaAi = true)
         }
 
-        var matchResult = engine.match(msg, patternRepo.compiled(), primaryCurrency())
+        var matchResult = match(msg, patternRepo.compiled())
         if (matchResult == null) {
             rawDao.updateStatus(raw.id, RawStatus.UNPARSED, null)
             return null
@@ -338,7 +393,7 @@ class SmsProcessor(
         val patternId = matchResult.patternId.takeIf { it > 0 } ?: learnedPatternId
         patternId?.let { patternRepo.incrementMatch(it) }
         val txn = persistTransaction(raw.id, msg, matchResult)
-        rawDao.updateStatus(raw.id, RawStatus.PARSED, patternId)
+        rawDao.updateStatus(raw.id, RawStatus.PARSED, patternId?.takeIf { it > 0 })
         return txn.takeIf { !it.isDuplicate }
     }
 
@@ -357,13 +412,14 @@ class SmsProcessor(
         var changed = 0
         for (raw in rawList) {
             val msg = SmsMessage(sender = raw.sender, body = raw.body, receivedAt = raw.receivedAt)
-            val result = engine.match(msg, patterns, primaryCurrency()) ?: continue
+            val result = match(msg, patterns) ?: continue
             result.patternId.takeIf { it > 0 }?.let { patternRepo.incrementMatch(it) }
             txnRepo.deleteByRawSmsId(raw.id)
             persistTransaction(raw.id, msg, result)
-            rawDao.updateStatus(raw.id, RawStatus.PARSED, result.patternId)
+            rawDao.updateStatus(raw.id, RawStatus.PARSED, result.patternId.takeIf { it > 0 })
             changed++
         }
+        if (changed > 0) linkMoneyFlows()
         return@withContext changed
     }
 
@@ -379,7 +435,7 @@ class SmsProcessor(
         var changed = 0
         for (raw in rawDao.listByStatus(RawStatus.UNPARSED)) {
             val msg = SmsMessage(sender = raw.sender, body = raw.body, receivedAt = raw.receivedAt)
-            if (!FinancialSmsFilter.isFinancial(msg)) {
+            if (!recordsTransaction(msg)) {
                 rawDao.updateStatus(raw.id, RawStatus.IGNORED, null)
                 changed++
                 continue
@@ -389,13 +445,14 @@ class SmsProcessor(
                 changed++
                 continue
             }
-            val result = engine.match(msg, patterns, primaryCurrency()) ?: continue
+            val result = match(msg, patterns) ?: continue
             result.patternId.takeIf { it > 0 }?.let { patternRepo.incrementMatch(it) }
             persistTransaction(raw.id, msg, result)
-            rawDao.updateStatus(raw.id, RawStatus.PARSED, result.patternId)
+            rawDao.updateStatus(raw.id, RawStatus.PARSED, result.patternId.takeIf { it > 0 })
             changed++
         }
         recordRegexRun(System.currentTimeMillis() - startedAt, changed)
+        if (changed > 0) linkMoneyFlows()
         return changed
     }
 
@@ -461,7 +518,7 @@ class SmsProcessor(
             val msg = SmsMessage(sender = raw.sender, body = raw.body, receivedAt = raw.receivedAt)
             val existing = existingTxnsMap[raw.id]
 
-            if (!FinancialSmsFilter.isFinancial(msg)) {
+            if (!recordsTransaction(msg)) {
                 if (existing != null && existing.userVerified) continue
                 if (existing != null || raw.status != RawStatus.IGNORED) {
                     txnRepo.deleteByRawSmsId(raw.id)
@@ -481,7 +538,7 @@ class SmsProcessor(
                 continue
             }
 
-            val result = engine.match(msg, patterns, primaryCurrency())
+            val result = match(msg, patterns)
             if (result != null) {
                 val matchedPattern = patterns.firstOrNull { it.id == result.patternId }
                 val isUserPattern = matchedPattern != null && matchedPattern.priority >= LEARNED_PRIORITY
@@ -489,7 +546,7 @@ class SmsProcessor(
                 txnRepo.deleteByRawSmsId(raw.id)
                 result.patternId.takeIf { it > 0 }?.let { patternRepo.incrementMatch(it) }
                 persistTransaction(raw.id, msg, result)
-                rawDao.updateStatus(raw.id, RawStatus.PARSED, result.patternId)
+                rawDao.updateStatus(raw.id, RawStatus.PARSED, result.patternId.takeIf { it > 0 })
                 changed++
             } else {
                 if (existing != null && existing.userVerified) continue
@@ -503,6 +560,7 @@ class SmsProcessor(
 
         _progress.value = SmsProcessingProgress(isProcessing = false)
         recordRegexRun(System.currentTimeMillis() - startedAt, toProcess.size)
+        if (changed > 0) linkMoneyFlows()
         return@withContext changed
     }
 
@@ -524,7 +582,7 @@ class SmsProcessor(
             _progress.value = SmsProcessingProgress(current = index + 1, total = rawMessages.size, isProcessing = true)
             val msg = SmsMessage(sender = raw.sender, body = raw.body, receivedAt = raw.receivedAt)
             val existing = existingTxnsMap[raw.id]
-            if (!FinancialSmsFilter.isFinancial(msg)) {
+            if (!recordsTransaction(msg)) {
                 if (existing != null && existing.userVerified) {
                     continue
                 }
@@ -557,7 +615,7 @@ class SmsProcessor(
                 }
             }
 
-            val result = engine.match(msg, patterns, primaryCurrency())
+            val result = match(msg, patterns)
             if (result != null) {
                 val matchedPattern = patterns.firstOrNull { it.id == result.patternId }
                 val isUserPattern = matchedPattern != null && matchedPattern.priority >= LEARNED_PRIORITY
@@ -567,7 +625,7 @@ class SmsProcessor(
                 txnRepo.deleteByRawSmsId(raw.id)
                 result.patternId.takeIf { it > 0 }?.let { patternRepo.incrementMatch(it) }
                 persistTransaction(raw.id, msg, result)
-                rawDao.updateStatus(raw.id, RawStatus.PARSED, result.patternId)
+                rawDao.updateStatus(raw.id, RawStatus.PARSED, result.patternId.takeIf { it > 0 })
                 changed++
             } else {
                 if (existing != null && existing.userVerified) {
@@ -582,6 +640,7 @@ class SmsProcessor(
         }
         _progress.value = SmsProcessingProgress(isProcessing = false)
         recordRegexRun(System.currentTimeMillis() - startedAt, rawMessages.size)
+        if (changed > 0) linkMoneyFlows()
         return@withContext changed
     }
 
@@ -598,13 +657,13 @@ class SmsProcessor(
         for (senderName in senderNames) {
             for (raw in rawDao.listIgnoredForSender(senderName)) {
                 val msg = SmsMessage(sender = raw.sender, body = raw.body, receivedAt = raw.receivedAt)
-                if (!FinancialSmsFilter.isFinancial(msg)) continue
-                val result = engine.match(msg, patterns, primaryCurrency())
+                if (!recordsTransaction(msg)) continue
+                val result = match(msg, patterns)
                 if (result != null) {
                     result.patternId.takeIf { it > 0 }?.let { patternRepo.incrementMatch(it) }
                     txnRepo.deleteByRawSmsId(raw.id)
                     persistTransaction(raw.id, msg, result)
-                    rawDao.updateStatus(raw.id, RawStatus.PARSED, result.patternId)
+                    rawDao.updateStatus(raw.id, RawStatus.PARSED, result.patternId.takeIf { it > 0 })
                     recovered++
                 } else {
                     rawDao.updateStatus(raw.id, RawStatus.UNPARSED, null)
@@ -612,21 +671,32 @@ class SmsProcessor(
                 }
             }
         }
+        if (recovered > 0) linkMoneyFlows()
         return@withContext recovered
     }
 
     /**
      * Tries three side-effect paths on every inbound SMS:
      * 1. Card-bill statement → upsert newest [CardBillEntity].
-     * 2. Card-payment confirmation → mark the current bill as paid.
+     * 2. Card-payment confirmation → left to [linkMoneyFlows], which marks the bill paid.
      * 3. Standalone balance notification → upsert [BalanceSnapshotEntity].
      */
     private suspend fun captureCardBill(rawId: Long, msg: SmsMessage) {
         // Path 1: statement
         val bill = CardBillParser.parse(msg.sender, msg.body, msg.receivedAt)
         if (bill != null) {
+            // Phone bills and loan reminders also say "total due": keep only real card tails from banks.
+            if (!bill.cardKey.startsWith("••••") || !FinancialSenderFilter.isFinancialSender(msg)) return
             val existing = cardBillDao.get(bill.cardKey)
-            if (existing == null || bill.statementAt >= existing.statementAt) {
+            // Due-date reminders repeat a statement. Keep the first one, or payments made between
+            // the statement and the reminder would stop counting towards it.
+            val sameStatement = existing?.dueDate != null && existing.dueDate == bill.dueDate
+            val replaces = when {
+                existing == null -> true
+                sameStatement -> bill.statementAt <= existing.statementAt
+                else -> bill.statementAt >= existing.statementAt
+            }
+            if (replaces) {
                 cardBillDao.upsert(
                     CardBillEntity(
                         cardKey = bill.cardKey,
@@ -644,19 +714,8 @@ class SmsProcessor(
             return  // statement and payment are mutually exclusive
         }
 
-        // Path 2: payment confirmation
-        val payment = CardBillParser.parsePayment(msg.sender, msg.body, msg.receivedAt)
-        if (payment != null) {
-            val existingBill = cardBillDao.get(payment.cardKey)
-            if (existingBill != null && existingBill.paidAt == null) {
-                val billAge = payment.paidAt - existingBill.statementAt
-                // Only mark paid if within 60 days of the statement date
-                if (billAge in 0L..60L * 86_400_000L) {
-                    cardBillDao.markPaid(payment.cardKey, payment.paidAt, payment.amountMinor)
-                }
-            }
-            return
-        }
+        // Path 2: payment confirmation. linkMoneyFlows applies it to the bill; it quotes no balance.
+        if (CardBillParser.parsePayment(msg.sender, msg.body, msg.receivedAt) != null) return
 
         // Path 3: standalone balance snapshot
         captureBalanceSnapshot(msg)
@@ -763,24 +822,46 @@ class SmsProcessor(
     }
 
     private suspend fun persistTransaction(rawId: Long, msg: SmsMessage, result: MatchResult): TransactionEntity {
-        // Enrich the pattern output: better card/account tail and a resolved merchant name.
+        val entity = buildTransaction(rawId, msg, result, existingId = null)
+        return entity.copy(id = txnRepo.insert(entity))
+    }
+
+    /** Turns a parse into a row ready to store. [existingId] is the row being rebuilt, if any. */
+    private suspend fun buildTransaction(
+        rawId: Long,
+        msg: SmsMessage,
+        result: MatchResult,
+        existingId: Long?,
+    ): TransactionEntity {
         val raw = result.transaction
-        val betterAccount = AccountExtractor.extract(msg.body)
-        val rawMerchant = MerchantExtractor.extract(msg.body)
-        // Use sender as a fallback whenever body extraction found nothing — the sender brand
-        // is more reliable than a pattern-captured counterparty (which may be a phone number
-        // or aggregator code like "CAS" from "CAS*Swiggy").
-        val senderHint = if (rawMerchant == null) MerchantExtractor.extractFromSender(msg.sender) else null
-        val merchantName = when {
-            rawMerchant != null -> merchantRepo.resolveDisplay(rawMerchant)
-            senderHint != null -> merchantRepo.resolveDisplay(senderHint)
-            raw.counterparty != "Unknown" -> merchantRepo.resolveDisplay(raw.counterparty)
-            else -> raw.counterparty
+        val read = result.read
+        val p = if (read != null) {
+            // A known layout: its fields are exact, so only tidy the name.
+            val named = read.party != null && read.party != BankSmsReader.CARD_PAYMENT_PARTY
+            if (named) raw.copy(counterparty = merchantRepo.resolveDisplay(raw.counterparty)) else raw
+        } else {
+            // Enrich the pattern output: better card/account tail and a resolved merchant name.
+            // The sender is a fallback whenever body extraction found nothing: its brand is more
+            // reliable than a pattern-captured counterparty (which may be a phone number or
+            // aggregator code like "CAS" from "CAS*Swiggy").
+            val rawMerchant = MerchantExtractor.extract(msg.body) ?: MerchantExtractor.extractFromSender(msg.sender)
+            val merchantName = when {
+                rawMerchant != null -> merchantRepo.resolveDisplay(rawMerchant)
+                raw.counterparty != "Unknown" -> merchantRepo.resolveDisplay(raw.counterparty)
+                else -> raw.counterparty
+            }
+            val isCash = raw.direction == TxnDirection.DEBIT && CASH_RE.containsMatchIn(msg.body)
+            raw.copy(
+                accountKey = AccountExtractor.extract(msg.body) ?: raw.accountKey,
+                counterparty = when {
+                    isCash -> CASH_NAME
+                    // The bank gives no shop name, and the sender's name would read as one.
+                    POS_RE.containsMatchIn(msg.body) -> "Card purchase"
+                    else -> merchantName
+                },
+                channel = if (isCash) Channel.ATM else raw.channel,
+            )
         }
-        val p = raw.copy(
-            accountKey = betterAccount ?: raw.accountKey,
-            counterparty = merchantName,
-        )
         val amountBaseMinor = fxRepo.convert(p.amountMinor, p.currency, primaryCurrency())
 
         val candidates = txnRepo.findCandidates(
@@ -789,33 +870,16 @@ class SmsProcessor(
             direction = p.direction.name,
             from = p.occurredAt - DAY,
             to = p.occurredAt + DAY,
-        )
+        ).filter {
+            // While rebuilding, a hidden copy must not hide its own original in return.
+            existingId == null || (it.id != existingId && !it.isDuplicate)
+        }
         val verdict = DuplicateDetector.classify(p, candidates)
         val isDuplicate = verdict is DuplicateDetector.Verdict.Duplicate
 
-        // Self-transfer: opposite leg on another own account within the window → exclude both.
-        val opposite = if (p.direction == TxnDirection.DEBIT) "CREDIT" else "DEBIT"
-        val counterLeg = if (!isDuplicate) {
-            txnRepo.findTransferCounterpart(
-                amount = p.amountMinor,
-                oppositeDirection = opposite,
-                account = p.accountKey,
-                from = p.occurredAt - SelfTransferDetector.WINDOW_MS,
-                to = p.occurredAt + SelfTransferDetector.WINDOW_MS,
-            )
-        } else {
-            null
-        }
-        val isSelfTransfer = counterLeg != null
-        if (counterLeg != null) {
-            txnRepo.update(
-                counterLeg.copy(excludedFromExpense = true, categoryId = CATEGORY_TRANSFERS),
-            )
-        }
-
         // Merchant echo: a CREDIT the user never received — the merchant (e.g. Jio) acknowledging
         // a payment you already made. Suppress it so the real debit stands as the spend.
-        val echoedDebit = if (!isDuplicate && !isSelfTransfer && p.direction == TxnDirection.CREDIT) {
+        val echoedDebit = if (!isDuplicate && read == null && p.direction == TxnDirection.CREDIT) {
             val recentDebits = txnRepo.findByAmountDirection(
                 amount = p.amountMinor,
                 direction = TxnDirection.DEBIT.name,
@@ -828,18 +892,26 @@ class SmsProcessor(
         }
         val isEcho = echoedDebit != null
 
-        val isSalary = p.direction == TxnDirection.CREDIT && (
+        val onCard = read != null && read.kind != SmsKind.BANK
+        val isSalary = !onCard && p.direction == TxnDirection.CREDIT && (
             SALARY_RE.containsMatchIn(msg.body) ||
             (p.counterparty.isNotBlank() && p.counterparty != "Unknown" && txnRepo.hasHistoricalIncome(p.counterparty, CATEGORY_INCOME))
         )
-        // Mutual-fund / brokerage movements are not spend — file under Transfers and exclude,
-        // same as self-transfers.
-        val isInvestment = INVESTMENT_RE.containsMatchIn(msg.body)
+        // Mutual-fund / brokerage movements are not spend: the money is still the user's.
+        val isInvestment = !onCard && ((INVESTMENT_RE.containsMatchIn(msg.body) && !REWARD_RE.containsMatchIn(msg.body)) || InvestmentPayee.matches(p.counterparty))
+        // Borrowed or matured money arriving is not income either.
+        val isOwnFunds = !onCard && p.direction == TxnDirection.CREDIT && OWN_FUNDS_RE.containsMatchIn(msg.body)
+        val byName = categoryRepo.categorizer().categorize(p.counterparty)
         val categoryId = when {
-            isSelfTransfer -> CATEGORY_TRANSFERS
-            isInvestment -> CATEGORY_TRANSFERS
-            isSalary -> CATEGORY_INCOME
-            else -> categoryRepo.categorizer().categorize(p.counterparty)
+            isInvestment -> DefaultCategories.INVESTMENT_ID
+            isOwnFunds -> CATEGORY_TRANSFERS
+            isSalary || (p.direction == TxnDirection.CREDIT && REMITTANCE_RE.containsMatchIn(msg.body)) -> CATEGORY_INCOME
+            byName == null && p.counterparty == CASH_NAME -> CATEGORY_OTHER
+            byName == null && p.direction == TxnDirection.DEBIT && DUES_RE.containsMatchIn(msg.body) -> CATEGORY_BILLS
+            // An unexplained NEFT/RTGS credit is nearly always someone paying the user.
+            byName == null && p.direction == TxnDirection.CREDIT &&
+                (p.channel == Channel.NEFT || p.channel == Channel.RTGS) -> CATEGORY_INCOME
+            else -> byName
         }
 
         val groupId = when (verdict) {
@@ -853,12 +925,14 @@ class SmsProcessor(
             is DuplicateDetector.Verdict.Probable -> verdict.originalId
             DuplicateDetector.Verdict.Unique -> null
         }
-        if (groupId != null && originalId != null) {
+        // A certain duplicate is hidden already, so its original needs no question mark.
+        if (verdict is DuplicateDetector.Verdict.Probable && groupId != null && originalId != null) {
             candidates.firstOrNull { it.id == originalId && it.dupGroupId == null }
                 ?.let { txnRepo.update(it.copy(dupGroupId = groupId)) }
         }
 
-        val entity = TransactionEntity(
+        return TransactionEntity(
+            id = existingId ?: 0,
             rawSmsId = rawId,
             amountMinor = p.amountMinor,
             currency = p.currency,
@@ -874,19 +948,197 @@ class SmsProcessor(
             tags = merchantRepo.tagsFor(p.counterparty),
             dupGroupId = groupId ?: echoedDebit?.let { it.dupGroupId ?: "grp-${it.id}" },
             isDuplicate = isDuplicate || isEcho,
-            excludedFromExpense = isSelfTransfer || isInvestment || isEcho ||
+            excludedFromExpense = isInvestment || isOwnFunds || isEcho ||
                 merchantRepo.isExcluded(p.counterparty),
         )
-        val id = txnRepo.insert(entity)
-        return entity.copy(id = id)
+    }
+
+    // ── Money that only moved around ─────────────────────────────────────────────────────
+
+    private val linkLock = Mutex()
+
+    /** Learned once per process from the whole history, then extended as messages arrive. */
+    private var identity: OwnIdentity? = null
+
+    /** Handles one message that just arrived: store it, then link it to its other half. */
+    suspend fun processAndLink(msg: SmsMessage): TransactionEntity? {
+        val txn = process(msg)
+        if (txn == null) {
+            // "Your NEFT was credited" can arrive after the credit it explains.
+            if (MoneyFlowLinker.confirmsOwnTransfer(msg.body)) linkMoneyFlows(around = msg.receivedAt)
+            return null
+        }
+        linkMoneyFlows(around = txn.occurredAt)
+        return (txnRepo.getById(txn.id) ?: txn).takeIf { !it.isDuplicate }
+    }
+
+    /**
+     * Pairs self-transfers and card bill payments (see [MoneyFlowLinker]) and updates how much of
+     * each card's bill is paid. Looks at the whole history, or only near [around] for one new
+     * message. Returns how many transactions changed.
+     */
+    suspend fun linkMoneyFlows(around: Long? = null): Int = withContext(Dispatchers.IO) {
+        linkLock.withLock {
+            val all = txnRepo.getAllTransactions()
+            val known = identity
+            val nearby = around != null && known != null
+            val inputs: List<FlowInput>
+            val confirmations: List<String>
+            if (nearby) {
+                val period = (around!! - MoneyFlowLinker.LOOKBACK_MS)..(around + MoneyFlowLinker.LOOKBACK_MS)
+                inputs = all.filter { it.occurredAt in period && it.rawSmsId != null && !it.isDuplicate }
+                    .mapNotNull { t -> rawDao.getById(t.rawSmsId!!)?.let { FlowInput(t, it.body) } }
+                confirmations = rawDao.ignoredBodiesSince(period.first)
+            } else {
+                val raws = rawDao.all()
+                val bodies = raws.associate { it.id to it.body }
+                inputs = all.filter { !it.isDuplicate }.mapNotNull { t -> bodies[t.rawSmsId]?.let { FlowInput(t, it) } }
+                confirmations = raws.filter { it.status == RawStatus.IGNORED }.map { it.body }
+            }
+            val result = MoneyFlowLinker.link(inputs, confirmations, known ?: OwnIdentity())
+            identity = result.identity
+            result.changed.forEach { txnRepo.update(it) }
+
+            val updated = result.changed.associateBy { it.id }
+            refreshBillPayments(all.map { updated[it.id] ?: it })
+            result.changed.size
+        }
+    }
+
+    private suspend fun refreshBillPayments(txns: List<TransactionEntity>) {
+        for (bill in cardBillDao.all()) {
+            val payments = CardPayments.rows(txns, bill.cardKey, bill.statementAt)
+            val paid = payments.sumOf { it.amountBaseMinor }
+            if (paid > (bill.paidAmountMinor ?: 0L)) {
+                cardBillDao.markPaid(bill.cardKey, payments.maxOf { it.occurredAt }, paid)
+            }
+        }
+    }
+
+    /**
+     * Re-reads every stored SMS with the current parser and updates the transactions in place, so
+     * improvements reach history that was parsed by an older version. Rows the user verified are
+     * left alone, transactions the user deleted stay deleted, and notes, receipts and splits are
+     * kept. Returns how many rows changed.
+     */
+    suspend fun refreshHistory(
+        onProgress: suspend (done: Int, total: Int) -> Unit = { _, _ -> },
+    ): Int = withContext(Dispatchers.IO) {
+        merchantRepo.forgetOutdatedNames()
+        val patterns = patternRepo.compiled()
+        val existing = dropRepeatedRows()
+        val raws = rawDao.all().filter { it.status != RawStatus.PENDING && it.status != RawStatus.PENDING_AI }
+        cardBillDao.all().filter { !it.cardKey.startsWith("••••") }.forEach { cardBillDao.delete(it.cardKey) }
+        var changed = 0
+        for ((index, raw) in raws.withIndex()) {
+            if (index % 100 == 0) onProgress(index, raws.size)
+            val msg = SmsMessage(sender = raw.sender, body = raw.body, receivedAt = raw.receivedAt)
+            captureCardBill(raw.id, msg)
+            val old = existing[raw.id]
+            if (old != null && (old.userVerified || old.cardPaymentKey != null)) {
+                // The user's choices stay; bank wording an older version left in the name goes.
+                if (MerchantNormalizer.hasUpiSuffix(old.counterparty)) {
+                    txnRepo.update(old.copy(counterparty = merchantRepo.resolveDisplay(old.counterparty)))
+                    changed++
+                }
+                continue
+            }
+            if (old == null && raw.status == RawStatus.PARSED) continue // deleted by the user
+
+            if (!recordsTransaction(msg)) {
+                if (old != null && old.note == null && old.receiptUri == null && !old.isSplit) {
+                    txnRepo.deleteByRawSmsId(raw.id)
+                    rawDao.updateStatus(raw.id, RawStatus.IGNORED, null)
+                    changed++
+                }
+                continue
+            }
+            val result = match(msg, patterns) ?: continue
+            if (old == null) {
+                // Newly readable: only from senders already trusted as financial.
+                if (result.read == null) continue
+                val trusted = senderClassificationDao.get(raw.sender)?.isFinancial ?: FinancialSenderFilter.isFinancialSender(msg)
+                if (!trusted) continue
+                persistTransaction(raw.id, msg, result)
+                rawDao.updateStatus(raw.id, RawStatus.PARSED, null)
+                changed++
+                continue
+            }
+            val fresh = buildTransaction(raw.id, msg, result, existingId = old.id)
+            val wasAutoLinked = old.categoryId == CATEGORY_TRANSFERS
+            val merged = fresh.copy(
+                categoryId = fresh.categoryId ?: old.categoryId.takeUnless { wasAutoLinked },
+                excludedFromExpense = fresh.excludedFromExpense || (old.excludedFromExpense && !wasAutoLinked && !old.isDuplicate),
+                balanceMinor = fresh.balanceMinor ?: old.balanceMinor,
+                dupGroupId = fresh.dupGroupId ?: old.dupGroupId,
+                note = old.note,
+                tags = old.tags ?: fresh.tags,
+                receiptUri = old.receiptUri,
+                isSplit = old.isSplit,
+                aiCategorizeAttempted = old.aiCategorizeAttempted,
+            )
+            if (merged != old) {
+                txnRepo.update(merged)
+                changed++
+            }
+        }
+        identity = null
+        changed += linkMoneyFlows()
+        clearSettledDuplicateFlags()
+        changed
+    }
+
+    /**
+     * Older versions could store one SMS as two transactions. Keeps the row the user touched, else
+     * the first (the one messages link to), and returns the surviving rows by raw SMS id.
+     */
+    private suspend fun dropRepeatedRows(): Map<Long, TransactionEntity> =
+        txnRepo.getAllTransactions().filter { it.rawSmsId != null }.groupBy { it.rawSmsId!! }.mapValues { (_, rows) ->
+            val keep = rows.sortedBy { it.id }.maxBy { t ->
+                when {
+                    t.userVerified -> 2
+                    t.note != null || t.receiptUri != null || t.isSplit || t.cardPaymentKey != null -> 1
+                    else -> 0
+                }
+            }
+            rows.forEach { if (it.id != keep.id) txnRepo.delete(it.id) }
+            if (keep.isDuplicate && rows.any { !it.isDuplicate }) {
+                keep.copy(isDuplicate = false).also { txnRepo.update(it) }
+            } else {
+                keep
+            }
+        }
+
+    /** "duplicate?" is a question about two visible rows; drop it where only one is left. */
+    private suspend fun clearSettledDuplicateFlags() {
+        txnRepo.getAllTransactions().filter { it.dupGroupId != null && !it.isDuplicate }
+            .groupBy { it.dupGroupId }.values
+            .filter { it.size == 1 }
+            .forEach { txnRepo.update(it.single().copy(dupGroupId = null)) }
     }
 
     internal companion object {
         const val DAY = 86_400_000L
         const val LEARNED_PRIORITY = 60 // above broad built-ins, learned-format specific
-        const val CATEGORY_TRANSFERS = 10L // DefaultCategories "Transfers"
-        const val CATEGORY_INCOME = 9L // DefaultCategories "Income"
+        /** Bump when parsing improves enough that stored history should be re-read. */
+        const val PARSER_VERSION = 5
+        const val CATEGORY_TRANSFERS = DefaultCategories.TRANSFERS_ID
+        const val CATEGORY_INCOME = DefaultCategories.INCOME_ID
+        const val CATEGORY_BILLS = 5L
+        const val CATEGORY_OTHER = 11L
+        const val CASH_NAME = "Cash withdrawal"
+        val CASH_RE = Regex("(?i)\\bcash\\s+withdraw|\\bcash\\s+wdl\\b|\\bwithdrawn\\s+(?:from|at)\\b")
+        val POS_RE = Regex("(?i)\\bon\\s+account\\s+of\\s+POS\\s+transaction\\b")
+
+        /** Money wired in from abroad: "Info IRM*USD…". */
+        val REMITTANCE_RE = Regex("\\bIRM\\*")
+
+        /** Loan and other standing mandates, and tax. */
+        val DUES_RE = Regex("(?i)\\bUMRN\\b|\\bEMI\\b(?!\\s*(?:option|avail|\\?))|\\btax\\s+payment\\b|\\bCBDT\\b")
+        val OWN_FUNDS_RE = Regex("(?i)\\b(?:loan|closure\\s+proc|fd\\s+(?:closure|maturity)|fixed\\s+deposit)")
         val SALARY_RE = Regex("(?i)\\b(salary|payroll|wages|stipend|sal|pension|allowance|reimbursement|reimb|payout|direct deposit|direct dep|nach|ecs|ach)\\b")
+        /** "Redemption" of reward points is a fee, not a fund sale. */
+        val REWARD_RE = Regex("(?i)\\breward")
         val INVESTMENT_RE = Regex("(?i)\\b(sip|folio|elss|redemption|settlement|mutual fund)\\b")
     }
 }

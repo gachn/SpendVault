@@ -121,6 +121,32 @@ class SmartBubbleMapperTest {
         assertEquals("••••1234", b.accountMask)
     }
 
+    @Test fun otpBubble_fromLinkedOrOtpCategoryMessage() {
+        val body = "482913 is your OTP to login to HDFC Bank NetBanking. Valid for 10 mins."
+        val filed = msg(1, address = "VM-HDFCBK", body = body, category = MessageCategory.OTP)
+        val linked = msg(2, address = "VM-HDFCBK", body = body, category = MessageCategory.TRANSACTIONS).copy(otpId = 4)
+        val map = SmartBubbleMapper.mapThread(listOf(filed, linked), emptyList(), emptyList(), 0, zone)
+        val b = map[1] as SmartBubble.Otp
+        assertEquals("482913", b.code)
+        assertEquals("HDFC Bank", b.issuer)
+        assertEquals("Login", b.purpose)
+        assertEquals(b, map[2])
+    }
+
+    @Test fun otpBubble_transactionWins() {
+        val m = msg(1, address = "VM-HDFCBK", body = "482913 is your OTP for login.", category = MessageCategory.OTP)
+            .copy(transactionId = 10, otpId = 4)
+        assertTrue(SmartBubbleMapper.mapThread(listOf(m), listOf(row(txn(10))), emptyList(), 0, zone)[1] is SmartBubble.Txn)
+    }
+
+    @Test fun otpBubble_notForChatsOutgoingOrMessagesWithoutCode() {
+        val body = "482913 is your OTP for login."
+        val chat = msg(1, body = body, category = MessageCategory.PERSONAL)
+        val sent = msg(2, body = body, direction = MessageDirection.OUT, category = MessageCategory.OTP)
+        val noCode = msg(3, address = "VM-HDFCBK", body = "Never share your OTP with anyone.", category = MessageCategory.OTP)
+        assertTrue(SmartBubbleMapper.mapThread(listOf(chat, sent, noCode), emptyList(), emptyList(), 0, zone).isEmpty())
+    }
+
     @Test fun unlinkedTxnId_fallsBackToParsing() {
         // Transaction row not loaded (deleted / not yet synced): plain bubble unless bill/balance.
         val m = msg(7, address = "VM-HDFCBK", body = "Rs 500 debited to Zomato").copy(transactionId = 99)

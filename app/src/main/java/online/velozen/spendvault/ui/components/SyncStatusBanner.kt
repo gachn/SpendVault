@@ -57,6 +57,9 @@ sealed interface SyncStage {
     companion object {
         const val STEPS = 3
 
+        /** The few messages picked up on a normal app start are done before a banner could be read. */
+        private const val MIN_SCAN = 20
+
         /**
          * Pure mapping, unit-tested. [import] is null when no full Telephony import is running;
          * [scan] (done, total) is the finance SmsSyncWorker scan, null when it is not running.
@@ -71,7 +74,7 @@ sealed interface SyncStage {
                 val (phase, done, total) = import
                 return if (phase == TelephonySyncWorker.PHASE_ORGANIZE) Organizing(done, total) else Importing(done, total)
             }
-            if (scan != null) return Reading(scan.first, scan.second)
+            if (scan != null && scan.second >= MIN_SCAN && scan.first < scan.second) return Reading(scan.first, scan.second)
             if (rawTotal > 0 && rawUnfinished > 0) return Reading(rawTotal - rawUnfinished, rawTotal)
             return null
         }

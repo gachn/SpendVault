@@ -11,6 +11,7 @@ import online.velozen.spendvault.data.db.ConversationEntity
 import online.velozen.spendvault.data.db.ConversationWithTxn
 import online.velozen.spendvault.data.db.MessageEntity
 import online.velozen.spendvault.data.db.MessageWithTxn
+import online.velozen.spendvault.data.db.OfferMessage
 import online.velozen.spendvault.sms.deliver.TelephonyProviderWriter
 import online.velozen.spendvault.sms.role.DefaultSmsRoleManager
 import online.velozen.spendvault.sms.send.SmsSender
@@ -27,6 +28,7 @@ class RoomConversationStore(
     override fun observeConversations(): Flow<List<ConversationWithTxn>> = repository.observeConversations()
     override fun observeConversation(threadId: Long): Flow<ConversationEntity?> = repository.observeConversation(threadId)
     override fun observeThread(threadId: Long): Flow<List<MessageWithTxn>> = repository.observeThreadWithTxn(threadId)
+    override fun observeOffers(limit: Int): Flow<List<OfferMessage>> = repository.observeOffers(limit)
 
     override suspend fun setPinned(threadId: Long, pinned: Boolean) = repository.setPinned(threadId, pinned)
     override suspend fun setMuted(threadId: Long, muted: Boolean) = repository.setMuted(threadId, muted)

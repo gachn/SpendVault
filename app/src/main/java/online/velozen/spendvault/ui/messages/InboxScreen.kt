@@ -1,5 +1,6 @@
 package online.velozen.spendvault.ui.messages
 
+import online.velozen.spendvault.ui.theme.SheetBarIcons
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -22,6 +23,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -60,6 +62,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -74,8 +77,10 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import online.velozen.spendvault.messaging.InboxCategories
 import online.velozen.spendvault.messaging.MessageCategory
+import online.velozen.spendvault.ui.offers.OffersFeed
 import online.velozen.spendvault.ui.theme.JakartaSans
 import online.velozen.spendvault.ui.theme.LL2
+import online.velozen.spendvault.ui.txn.InboxOtpChip
 import online.velozen.spendvault.ui.txn.InboxTxnChip
 
 /** Messages tab root: smart-tab inbox (SPEC §6 screen 4). */
@@ -92,6 +97,10 @@ fun InboxScreen(
     onSettings: () -> Unit,
     onMakeDefault: () -> Unit,
     onOpenTransaction: ((Long) -> Unit)? = null,
+    /** Active one-time codes, shown above the conversations while the OTP chip is selected. */
+    activeOtps: @Composable () -> Unit = {},
+    /** Opens a thread at one message (offer cards). */
+    onOpenMessage: (threadId: Long, messageId: Long) -> Unit = { threadId, _ -> onOpenThread(threadId) },
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
@@ -140,7 +149,8 @@ fun InboxScreen(
                         onClick = { vm.setUnreadOnly(!state.unreadOnly) },
                         label = { Text("Unread") },
                         leadingIcon = { Icon(Icons.Filled.MarkChatUnread, null, modifier = Modifier.size(16.dp)) },
-                        shape = LL2.RadiusChip,
+                        shape = CircleShape,
+                        border = null,
                         colors = FilterChipDefaults.filterChipColors(
                             containerColor = LL2.Surface1,
                             labelColor = LL2.TextMuted,
@@ -158,7 +168,8 @@ fun InboxScreen(
                         selected = selected,
                         onClick = { vm.selectTab(tc.tab) },
                         label = { Text(if (tc.unread > 0) "${tc.tab.label} · ${tc.unread}" else tc.tab.label) },
-                        shape = LL2.RadiusChip,
+                        shape = CircleShape,
+                        border = null,
                         colors = FilterChipDefaults.filterChipColors(
                             containerColor = LL2.Surface1,
                             labelColor = LL2.TextMuted,
@@ -169,7 +180,9 @@ fun InboxScreen(
                     )
                 }
             }
-            ConversationList(
+            if (state.selectedTab == InboxTab.OFFERS) {
+                OffersFeed(state.unreadOnly, state.pendingDeleteThreadId, onOpenMessage) { row, dismiss -> ThreadActionSheet(row, vm, dismiss) }
+            } else ConversationList(
                 rows = state.rows,
                 loaded = state.loaded,
                 emptyText = when {
@@ -181,6 +194,7 @@ fun InboxScreen(
                 vm = vm,
                 onOpenThread = onOpenThread,
                 onOpenTransaction = onOpenTransaction,
+                header = if (state.selectedTab == InboxTab.OTP) activeOtps else null,
             )
         }
     }
@@ -288,18 +302,23 @@ private fun ConversationList(
     vm: InboxViewModel,
     onOpenThread: (Long) -> Unit,
     onOpenTransaction: ((Long) -> Unit)? = null,
+    /** Scrolls with the rows, above them. */
+    header: (@Composable () -> Unit)? = null,
 ) {
     var sheetFor by remember { mutableStateOf<ConversationRow?>(null) }
-    if (loaded && rows.isEmpty()) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(Icons.AutoMirrored.Filled.Chat, null, tint = LL2.TextMuted, modifier = Modifier.size(40.dp))
-                Spacer(Modifier.size(8.dp))
-                Text(emptyText, color = LL2.TextMuted)
-            }
-        }
+    // A list with a header starts at its top instead of keeping the scroll position of another tab.
+    val listState = key(header != null) { rememberLazyListState() }
+    if (loaded && rows.isEmpty() && header == null) {
+        EmptyConversations(emptyText, Modifier.fillMaxSize())
     } else {
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 88.dp)) {
+        LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 88.dp)) {
+            if (header != null) {
+                // Never zero-height: the list would skip it and later content would open off screen.
+                item(key = "header") { Box(Modifier.fillMaxWidth().heightIn(min = 1.dp)) { header() } }
+                if (loaded && rows.isEmpty()) {
+                    item(key = "empty") { EmptyConversations(emptyText, Modifier.fillParentMaxWidth().fillParentMaxHeight(0.6f)) }
+                }
+            }
             items(rows, key = { it.threadId }) { row ->
                 ConversationRowItem(
                     row,
@@ -307,12 +326,25 @@ private fun ConversationList(
                     onLongClick = { sheetFor = row },
                     onOpenTransaction = onOpenTransaction,
                 )
+                HorizontalDivider(Modifier.padding(start = 72.dp), thickness = 0.5.dp, color = LL2.Outline)
             }
         }
     }
     sheetFor?.let { row ->
         ModalBottomSheet(onDismissRequest = { sheetFor = null }, containerColor = LL2.Surface1, shape = LL2.RadiusSheet) {
+            SheetBarIcons()
             ThreadActionSheet(row, vm) { sheetFor = null }
+        }
+    }
+}
+
+@Composable
+private fun EmptyConversations(text: String, modifier: Modifier) {
+    Box(modifier, contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(Icons.AutoMirrored.Filled.Chat, null, tint = LL2.TextMuted, modifier = Modifier.size(40.dp))
+            Spacer(Modifier.size(8.dp))
+            Text(text, color = LL2.TextMuted)
         }
     }
 }
@@ -388,6 +420,8 @@ internal fun ConversationRowItem(
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                // The title group takes all spare width so every time sits on the right edge.
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     row.title,
                     color = LL2.Text,
@@ -399,8 +433,8 @@ internal fun ConversationRowItem(
                 )
                 if (row.isPinned) Icon(Icons.Filled.PushPin, "Pinned", tint = LL2.TextMuted, modifier = Modifier.padding(start = 4.dp).size(14.dp))
                 if (row.isMuted) Icon(Icons.Filled.NotificationsOff, "Muted", tint = LL2.TextMuted, modifier = Modifier.padding(start = 4.dp).size(14.dp))
-                Spacer(Modifier.weight(1f))
-                Text(shortTime(row.timestamp), color = if (unread) LL2.Primary else LL2.TextMuted, fontSize = 12.sp)
+                }
+                Text(shortTime(row.timestamp), modifier = Modifier.padding(start = 8.dp), color = if (unread) LL2.Primary else LL2.TextMuted, fontSize = 12.sp)
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -417,6 +451,8 @@ internal fun ConversationRowItem(
                         Modifier.padding(start = 6.dp),
                         onClick = row.txnId?.let { id -> onOpenTransaction?.let { open -> { open(id) } } },
                     )
+                } else if (row.otpCode != null) {
+                    InboxOtpChip(row.otpCode, Modifier.padding(start = 6.dp))
                 }
                 if (unread) {
                     Box(

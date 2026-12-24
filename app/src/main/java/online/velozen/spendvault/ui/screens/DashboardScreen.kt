@@ -1,7 +1,6 @@
 package online.velozen.spendvault.ui.screens
 
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,7 +10,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -20,8 +18,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -36,19 +32,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import online.velozen.spendvault.data.db.TransactionEntity
-import online.velozen.spendvault.ui.components.GlassCard
-import online.velozen.spendvault.ui.components.ProChip
-import online.velozen.spendvault.ui.components.ProProgressBar
+import online.velozen.spendvault.ui.components.ShareBar
+import online.velozen.spendvault.ui.components.SpendLineChart
 import online.velozen.spendvault.ui.components.TransactionRow
 import online.velozen.spendvault.ui.theme.SpendVaultTheme
 import online.velozen.spendvault.ui.util.Money
+import online.velozen.spendvault.ui.util.SpendCurve
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -58,12 +53,12 @@ import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.filled.Event
-import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.PieChart
 import androidx.compose.material.icons.filled.Savings
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.ui.text.style.TextOverflow
+import online.velozen.spendvault.parser.MoneyFlowSummary
 import online.velozen.spendvault.ui.components.LocalPrimaryCurrency
 import online.velozen.spendvault.ui.theme.BankBranding
 import online.velozen.spendvault.ui.theme.JakartaSans
@@ -78,9 +73,9 @@ import online.velozen.spendvault.ui.viewmodel.DashboardViewModel
 import online.velozen.spendvault.ui.viewmodel.DashboardUiState
 
 /**
- * Finance home (SPEC §10 P0-e, design artboard "FinanceHome"): month switcher, simplified net card
- * (total + In/Out), bank-account and credit-card tile rows, quick links, upcoming bills, budget
- * health and recent transactions. Review queue entry points are deliberately absent (deferred).
+ * Finance home (SPEC §10 P0-e, direction "Night desk"): the month's spend as the headline with
+ * its running line against last month, four figures, money that is not spending, card payments, bank
+ * balances, quick links, upcoming bills, budget health and recent transactions. Review queue entry points are deliberately absent (deferred).
  */
 @Composable
 fun DashboardScreen(
@@ -118,6 +113,9 @@ fun DashboardScreen(
             .sortedByDescending { it.spentMinor.toFloat() / it.effectiveLimitMinor }
             .take(3)
     }
+    val flows = remember(state.monthTxns, accounts.cards) {
+        MoneyFlowSummary.of(state.monthTxns, accounts.cards.mapTo(HashSet()) { it.accountKey })
+    }
     val upcoming = remember(bills.items) { bills.items.filter { it.daysUntil in 0..14 }.take(3) }
 
     Column(Modifier.fillMaxSize().background(LL2.Bg)) {
@@ -130,60 +128,49 @@ fun DashboardScreen(
 
         LazyColumn(
             modifier = Modifier.fillMaxWidth().weight(1f),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             // SMS import / transaction-reading progress (shared with Messages)
             item { online.velozen.spendvault.ui.components.SyncStatusBanner() }
 
-            // Month switcher
+            // Month
             item {
                 val idx = state.monthOptions.indexOf(state.selectedMonth)
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.Center,
                 ) {
                     IconButton(
                         onClick = { state.monthOptions.getOrNull(idx + 1)?.let(vm::setMonth) },
                         enabled = idx >= 0 && idx + 1 < state.monthOptions.size,
-                    ) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Previous month", tint = LL2.Text) }
+                    ) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Previous month", tint = if (idx >= 0 && idx + 1 < state.monthOptions.size) LL2.Text else LL2.TextMuted.copy(alpha = 0.35f)) }
                     Text(
                         Dates.label(state.selectedMonth),
                         color = LL2.Text,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 14.sp,
-                        modifier = Modifier.clip(RoundedCornerShape(50)).background(LL2.Surface1)
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
                     )
                     IconButton(
                         onClick = { state.monthOptions.getOrNull(idx - 1)?.let(vm::setMonth) },
                         enabled = idx > 0,
-                    ) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Next month", tint = LL2.Text) }
+                    ) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Next month", tint = if (idx > 0) LL2.Text else LL2.TextMuted.copy(alpha = 0.35f)) }
                 }
             }
 
-            // Net card: total + In (green) / Out (red)
-            item {
-                val net = state.incomeMinor - state.spendMinor
-                Column(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(LL2.RadiusCard)
-                        .background(LL2.Surface1).padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Text("Net this month", color = LL2.TextMuted, fontSize = 13.sp)
-                    Text(
-                        signed(net, currency),
-                        fontFamily = JakartaSans,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 34.sp,
-                        color = if (net >= 0) LL2.Credit else LL2.Debit,
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                        Text("In ${Money.format(state.incomeMinor, currency)}", color = LL2.Credit, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                        Text("Out ${Money.format(state.spendMinor, currency)}", color = LL2.Debit, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                    }
-                }
+            item { SpendHeadline(state, currency) }
+
+            item { MonthFigures(state, flows.cardSpendMinor, currency) }
+
+            if (flows.hasUncounted) {
+                item { UncountedPanel(flows, currency) }
+            }
+
+            // Credit cards: what is left to pay, soonest first
+            if (cardSummary.tiles.isNotEmpty()) {
+                item { HomeSectionHeader("Credit cards", "See all", onOpenCreditCards) }
+                item { CardPaymentsPanel(cardSummary, currency, onOpenCard) }
             }
 
             // Bank accounts row
@@ -195,26 +182,6 @@ fun DashboardScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         items(banks, key = { it.accountKey }) { acct -> BankTile(acct, currency) { onOpenAccount(acct.accountKey) } }
-                    }
-                }
-            }
-
-            // Credit cards row
-            if (cardSummary.tiles.isNotEmpty()) {
-                item { HomeSectionHeader("Credit cards", "See all", onOpenCreditCards) }
-                item {
-                    LazyRow(
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        items(cardSummary.tiles, key = { it.accountKey }) { tile ->
-                            CreditCardTileView(
-                                tile,
-                                currency,
-                                Modifier.width(168.dp).height(128.dp),
-                                compact = true,
-                            ) { onOpenCard(tile.accountKey) }
-                        }
                     }
                 }
             }
@@ -239,7 +206,7 @@ fun DashboardScreen(
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.Center,
                                 ) {
-                                    Icon(icon, contentDescription = null, tint = LL2.Primary, modifier = Modifier.size(20.dp))
+                                    Icon(icon, contentDescription = null, tint = LL2.TextMuted, modifier = Modifier.size(20.dp))
                                     Text(label, color = LL2.Text, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                                 }
                             }
@@ -270,7 +237,7 @@ fun DashboardScreen(
                                         fontSize = 12.sp,
                                     )
                                 }
-                                Text("− " + Money.format(b.bill.typicalAmountMinor, currency), color = LL2.Debit, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                Text(Money.whole(b.bill.typicalAmountMinor, currency), color = LL2.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }
@@ -297,17 +264,12 @@ fun DashboardScreen(
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                     Text("${row.category.icon} ${row.category.name}", color = LL2.Text, fontSize = 13.sp)
                                     Text(
-                                        "${Money.format(row.spentMinor, currency)} / ${Money.format(row.effectiveLimitMinor, currency)}",
+                                        "${Money.whole(row.spentMinor, currency)} of ${Money.whole(row.effectiveLimitMinor, currency)}",
                                         color = if (pct >= 0.8f) color else LL2.TextMuted,
                                         fontSize = 12.sp,
                                     )
                                 }
-                                Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(50)).background(LL2.Surface2)) {
-                                    Box(
-                                        Modifier.fillMaxWidth(pct.coerceAtMost(1f)).height(6.dp)
-                                            .clip(RoundedCornerShape(50)).background(color),
-                                    )
-                                }
+                                ShareBar(pct, color)
                             }
                         }
                     }
@@ -346,8 +308,168 @@ fun DashboardScreen(
     }
 }
 
-private fun signed(minor: Long, currency: String): String =
-    (if (minor < 0) "− " else "+ ") + Money.format(kotlin.math.abs(minor), currency)
+/** The month's spend, how it compares with the same day last month, and its running line. */
+@Composable
+private fun SpendHeadline(state: DashboardUiState, currency: String) {
+    val amount = Money.whole(state.spendMinor, currency)
+    val month = Dates.monthName(state.selectedMonth)
+    val previous = Dates.monthName(state.selectedMonth.minusMonths(1))
+    val isCurrent = state.selectedMonth == java.time.YearMonth.now()
+    val ahead = SpendCurve.aheadBy(state.spendCurve, state.previousSpendCurve)
+    val comparison = ahead?.let {
+        val than = if (isCurrent) "than by this day in $previous" else "than $previous"
+        when {
+            kotlin.math.abs(it) < 100 -> "Same as $previous"
+            it < 0 -> "${Money.whole(-it, currency)} less $than"
+            else -> "${Money.whole(it, currency)} more $than"
+        }
+    }
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            amount,
+            color = LL2.Text,
+            fontFamily = JakartaSans,
+            fontWeight = FontWeight.Bold,
+            // Lakhs still fit on one line next to the page margins.
+            fontSize = when {
+                amount.length <= 8 -> 56.sp
+                amount.length <= 10 -> 48.sp
+                else -> 38.sp
+            },
+            letterSpacing = (-1.5).sp,
+            maxLines = 1,
+        )
+        Text(if (isCurrent) "Spent this month" else "Spent in $month", color = LL2.TextMuted, fontSize = 14.sp)
+        comparison?.let {
+            Text(it, color = LL2.TextMuted, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
+        }
+        if ((state.spendCurve.lastOrNull() ?: 0L) > 0 || (state.previousSpendCurve.lastOrNull() ?: 0L) > 0) {
+            Spacer(Modifier.height(12.dp))
+            SpendLineChart(
+                current = state.spendCurve,
+                previous = state.previousSpendCurve,
+                days = state.selectedMonth.lengthOfMonth(),
+                description = "Running spend in $month, $amount. " + (comparison ?: ""),
+            )
+            Row(
+                Modifier.padding(top = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(20.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ChartKey(month, LL2.Primary, dashed = false)
+                ChartKey(previous, LL2.Bar, dashed = true)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChartKey(label: String, color: Color, dashed: Boolean) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        repeat(if (dashed) 3 else 1) {
+            Box(Modifier.width(if (dashed) 5.dp else 21.dp).height(2.dp).background(color))
+        }
+        Text(label, color = LL2.TextMuted, fontSize = 12.sp, modifier = Modifier.padding(start = 5.dp))
+    }
+}
+
+/** Money in and what is left of it, then where the spend was paid from. */
+@Composable
+private fun MonthFigures(state: DashboardUiState, cardSpendMinor: Long, currency: String) {
+    val left = state.incomeMinor - state.spendMinor
+    Column(Modifier.padding(horizontal = 20.dp)) {
+        HorizontalDivider(color = LL2.Outline)
+        FigureRow {
+            Figure("In", Money.whole(state.incomeMinor, currency), LL2.Credit, Modifier.weight(1f))
+            if (left >= 0) Figure("Left", Money.whole(left, currency), LL2.Text, Modifier.weight(1f))
+            else Figure("Spent beyond income", Money.whole(-left, currency), LL2.Text, Modifier.weight(1f))
+        }
+        HorizontalDivider(color = LL2.Outline)
+        FigureRow {
+            Figure("Credit cards", Money.whole(cardSpendMinor, currency), LL2.Text, Modifier.weight(1f))
+            Figure("Bank & UPI", Money.whole((state.spendMinor - cardSpendMinor).coerceAtLeast(0L), currency), LL2.Text, Modifier.weight(1f))
+        }
+        HorizontalDivider(color = LL2.Outline)
+    }
+}
+
+@Composable
+private fun FigureRow(content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), content = content)
+}
+
+@Composable
+private fun Figure(label: String, value: String, color: Color, modifier: Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(label, color = LL2.TextMuted, fontSize = 13.sp, maxLines = 1)
+        Text(value, color = color, fontFamily = JakartaSans, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, maxLines = 1)
+    }
+}
+
+/** Money that moved without being spent. */
+@Composable
+private fun UncountedPanel(flows: MoneyFlowSummary, currency: String) {
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(LL2.RadiusCard).background(LL2.Surface1).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text("Not counted as spending", color = LL2.TextMuted, fontSize = 13.sp)
+        if (flows.movedMinor > 0) FlowRow("Moved between your accounts", flows.movedMinor, currency)
+        if (flows.cardBillsPaidMinor > 0) FlowRow("Card bills paid", flows.cardBillsPaidMinor, currency)
+        if (flows.investedMinor > 0) FlowRow("Invested", flows.investedMinor, currency)
+    }
+}
+
+@Composable
+private fun FlowRow(label: String, minor: Long, currency: String) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(label, color = LL2.Text, fontSize = 14.sp, modifier = Modifier.weight(1f))
+        Text(Money.whole(minor, currency), color = LL2.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+private fun CardPaymentsPanel(summary: CreditCardSummary, currency: String, onOpenCard: (String) -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(LL2.RadiusCard).background(LL2.Surface1)) {
+        summary.tiles.take(4).forEachIndexed { i, tile ->
+            if (i > 0) HorizontalDivider(Modifier.padding(start = 56.dp), color = LL2.Outline)
+            val due = dueLabel(tile)
+            Row(
+                Modifier.fillMaxWidth().clickable { onOpenCard(tile.accountKey) }.padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                BankChip(tile.displayName, BankBranding.forAccount(tile.accountKey, tile.topSender))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        tile.displayName, color = LL2.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(due.text, color = due.color, fontSize = 13.sp, maxLines = 1)
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(
+                        Money.whole(tile.outstandingMinor, currency),
+                        color = LL2.Text, fontFamily = JakartaSans, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                    )
+                    if (tile.unbilledMinor > 0) {
+                        Text("+ ${Money.whole(tile.unbilledMinor, currency)} new", color = LL2.TextMuted, fontSize = 12.sp, maxLines = 1)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Small brand-coloured initials square; the only place a bank's own colour appears. */
+@Composable
+internal fun BankChip(name: String, brand: online.velozen.spendvault.ui.theme.BankBrand, modifier: Modifier = Modifier) {
+    val initials = name.split(" ").filter { it.isNotBlank() }.take(2).joinToString("") { it.take(1).uppercase() }
+    Box(
+        modifier.size(28.dp).clip(RoundedCornerShape(8.dp)).background(brand.primary),
+        contentAlignment = Alignment.Center,
+    ) { Text(initials, color = brand.onCard, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+}
 
 @Composable
 private fun HomeSectionHeader(title: String, action: String?, onAction: () -> Unit) {
@@ -365,39 +487,31 @@ private fun HomeSectionHeader(title: String, action: String?, onAction: () -> Un
 
 @Composable
 private fun BankTile(acct: AccountSummary, currency: String, onClick: () -> Unit) {
-    val brand = BankBranding.forAccount(acct.accountKey, acct.topSender)
-    val name = acct.customName ?: acct.detectedBankName ?: acct.accountKey
-    val initials = name.split(" ").filter { it.isNotBlank() }.take(2).joinToString("") { it.take(1).uppercase() }
+    val name = acct.customName ?: acct.detectedBankName ?: "Bank account"
+    val balance = acct.effectiveBalanceMinor
     Column(
-        Modifier.width(152.dp).clip(LL2.RadiusCard).background(LL2.Surface1).clickable(onClick = onClick)
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        Modifier.width(168.dp).clip(LL2.RadiusCard).background(LL2.Surface1).clickable(onClick = onClick).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(
-                Modifier.size(28.dp).clip(RoundedCornerShape(8.dp))
-                    .background(Brush.linearGradient(listOf(brand.primary, brand.secondary))),
-                contentAlignment = Alignment.Center,
-            ) { Text(initials, color = brand.onCard, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            BankChip(name, BankBranding.forAccount(acct.accountKey, acct.topSender))
             Column {
-                Text(name, color = LL2.Text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                CreditCardSummary.maskOf(acct.accountKey)?.let { Text("•• $it", color = LL2.TextMuted, fontSize = 11.sp) }
+                Text(name, color = LL2.Text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                // Some banks mask to three digits; the line is always drawn so all tiles have one height.
+                Text("ends " + acct.accountKey.filter(Char::isDigit).takeLast(4), color = LL2.TextMuted, fontSize = 12.sp, maxLines = 1)
             }
         }
-        val balance = acct.effectiveBalanceMinor
-        Text(
-            balance?.let { Money.format(it, currency) } ?: "− " + Money.format(acct.totalDebitMinor, currency),
-            color = if (balance != null) LL2.Text else LL2.Debit,
-            fontFamily = JakartaSans,
-            fontWeight = FontWeight.ExtraBold,
-            fontSize = 18.sp,
-            maxLines = 1,
-        )
-        Text(
-            if (balance != null) "Balance" else "Spent this month",
-            color = LL2.TextMuted,
-            fontSize = 11.sp,
-        )
+        Column {
+            Text(
+                Money.whole(balance ?: acct.totalDebitMinor, currency),
+                color = LL2.Text,
+                fontFamily = JakartaSans,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 20.sp,
+                maxLines = 1,
+            )
+            Text(if (balance != null) "Balance" else "Spent this month", color = LL2.TextMuted, fontSize = 12.sp)
+        }
     }
 }
 
@@ -407,12 +521,7 @@ private fun SmartInsightCard(
     onGenerateRecap: () -> Unit,
     state: DashboardUiState
 ) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.8f),
-        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)),
-    ) {
+    Surface(modifier = Modifier.fillMaxWidth(), shape = LL2.RadiusCard, color = LL2.Surface1) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -420,38 +529,9 @@ private fun SmartInsightCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    // Left accent bar (4dp wide)
-                    Box(
-                        Modifier
-                            .width(4.dp)
-                            .height(40.dp)
-                            .clip(RoundedCornerShape(2.dp))
-                            .background(MaterialTheme.colorScheme.primary)
-                    )
-                    Spacer(Modifier.width(12.dp))
-                    // 40dp icon container
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-                        modifier = Modifier.size(40.dp),
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                Icons.Filled.AutoAwesome,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(20.dp),
-                            )
-                        }
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    Column {
-                        Text(
-                            "Smart Insight",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
+                    Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = LL2.Primary, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Smart insight", color = LL2.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 }
                 
                 // Show refresh button for AI recap when available
@@ -527,7 +607,7 @@ private fun BasicInsight(state: DashboardUiState) {
     val hasIncome = state.incomeMinor > 0
     val insightText = when {
         !hasIncome -> "Import your SMS messages to unlock personalised spending insights."
-        state.spendMinor == 0L -> "No spending recorded yet this month. Tap the bell to review pending SMS."
+        state.spendMinor == 0L -> "No spending recorded yet this month."
         else -> {
             val savingsRate = if (state.incomeMinor > 0) {
                 ((state.incomeMinor - state.spendMinor) * 100L) / state.incomeMinor
@@ -535,7 +615,8 @@ private fun BasicInsight(state: DashboardUiState) {
             when {
                 savingsRate > 20 -> "Great job! You're saving ${savingsRate.toInt()}% of your income this month."
                 savingsRate > 0 -> "You're saving ${savingsRate.toInt()}% of your income this month."
-                else -> "Your spending matches your income this month. Consider reviewing your expenses."
+                savingsRate == 0L -> "Your spending matches your income this month."
+                else -> "You spent more than came in this month."
             }
         }
     }

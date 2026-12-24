@@ -39,19 +39,25 @@ object DuplicateDetector {
         // Very close in time → certainly the same event (two bank SMS for one txn): auto-hide.
         existing.firstOrNull { e ->
             kotlin.math.abs(e.occurredAt - candidate.occurredAt) <= NEAR_WINDOW_MS &&
-                normalizeParty(e.counterparty) == party
+                normalizeParty(e.counterparty) == party && !differentReference(candidate.referenceId, e.referenceId)
         }?.let {
             return Verdict.Duplicate(it.id, it.dupGroupId ?: "grp-${it.id}")
         }
         // In the wider band → likely the same event, but leave it to the user to confirm.
         existing.firstOrNull { e ->
             kotlin.math.abs(e.occurredAt - candidate.occurredAt) <= WINDOW_MS &&
-                normalizeParty(e.counterparty) == party
+                normalizeParty(e.counterparty) == party && !differentReference(candidate.referenceId, e.referenceId)
         }?.let {
             return Verdict.Probable(it.id, it.dupGroupId ?: "grp-${it.id}")
         }
 
         return Verdict.Unique
+    }
+
+    /** Two references of the same format that differ belong to two payments, however alike they look. */
+    private fun differentReference(a: String?, b: String?): Boolean {
+        if (a.isNullOrBlank() || b.isNullOrBlank() || a.equals(b, ignoreCase = true)) return false
+        return a.length >= 10 && a.length == b.length && a.all(Char::isDigit) == b.all(Char::isDigit)
     }
 
     private fun normalizeParty(p: String): String =

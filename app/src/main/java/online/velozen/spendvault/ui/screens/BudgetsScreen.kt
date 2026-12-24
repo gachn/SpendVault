@@ -47,7 +47,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -120,21 +119,9 @@ fun BudgetsScreen(vm: BudgetsViewModel) {
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.8f),
-                border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
             ) {
                 Box {
-                    // Subtle glow effect
-                    Box(
-                        Modifier
-                            .size(180.dp)
-                            .align(Alignment.TopEnd)
-                            .blur(80.dp)
-                            .background(
-                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.20f),
-                                CircleShape
-                            )
-                    )
                     Column(Modifier.padding(16.dp)) {
                         // Label
                         Text(
@@ -143,12 +130,26 @@ fun BudgetsScreen(vm: BudgetsViewModel) {
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Spacer(Modifier.height(12.dp))
+                        if (totalLimit == 0L) {
+                            Text(
+                                "No budgets yet",
+                                style = MaterialTheme.typography.headlineMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                "Tap a category below to set a limit, or let Predict suggest them from past spending.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            return@Column
+                        }
                         // Big amount row
                         Row {
                             Text(
                                 Money.format(totalSpent, state.currency),
                                 style = MaterialTheme.typography.displayLarge,
-                                color = MaterialTheme.colorScheme.primary,
+                                color = MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.alignByBaseline(),
                             )
                             Spacer(Modifier.width(8.dp))
@@ -195,21 +196,13 @@ fun BudgetsScreen(vm: BudgetsViewModel) {
                                 color = MaterialTheme.colorScheme.primary,
                             )
                         }
-                        if (totalLimit == 0L) {
-                            Spacer(Modifier.height(8.dp))
-                            Text(
-                                "Tap a category below to set a budget limit.",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
                     }
                 }
             }
         }
 
         // ── Active Budgets Header ─────────────────────────────────────────────
-        item {
+        if (totalLimit > 0L) item {
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -260,7 +253,7 @@ fun BudgetsScreen(vm: BudgetsViewModel) {
         }
 
         // ── AI Insight ────────────────────────────────────────────────────────
-        item {
+        if (totalLimit > 0L) item {
             val atRiskCategory = state.rows
                 .filter { it.limitMinor > 0 && it.spentMinor.toFloat() / it.limitMinor.toFloat() > 0.8f }
                 .maxByOrNull { it.spentMinor.toFloat() / it.limitMinor.toFloat() }
@@ -268,22 +261,19 @@ fun BudgetsScreen(vm: BudgetsViewModel) {
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.8f),
-                border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
             ) {
                 Column(Modifier.padding(16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.tertiaryContainer, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("SMART INSIGHT", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiaryContainer, letterSpacing = 0.8.sp)
+                        Text("SMART INSIGHT", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, letterSpacing = 0.8.sp)
                     }
                     Spacer(Modifier.height(10.dp))
                     Text(
                         if (atRiskCategory != null) {
                             "You are projected to exceed your ${atRiskCategory.category.name} budget. " +
                                 "Spent ${Money.format(atRiskCategory.spentMinor, state.currency)} of ${Money.format(atRiskCategory.limitMinor, state.currency)}."
-                        } else if (totalLimit == 0L) {
-                            "Set category budgets below to start tracking your spending limits."
                         } else {
                             "Great job! All your category budgets are on track this month."
                         },
@@ -450,8 +440,7 @@ private fun BudgetCategoryCard(row: BudgetRow, currency: String, onClick: () -> 
     Surface(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
         shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.8f),
-        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         Column(Modifier.padding(16.dp)) {
             // Top row: icon container + percentage badge

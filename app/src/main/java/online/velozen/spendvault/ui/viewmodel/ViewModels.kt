@@ -21,11 +21,13 @@ import online.velozen.spendvault.data.repository.BillRepository
 import online.velozen.spendvault.data.prefs.AppearancePrefs
 import online.velozen.spendvault.data.prefs.Plan
 import online.velozen.spendvault.data.prefs.ThemeMode
+import online.velozen.spendvault.parser.CardPayments
 import online.velozen.spendvault.ui.theme.BankBranding
 import online.velozen.spendvault.di.AppContainer
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import online.velozen.spendvault.ui.util.Dates
+import online.velozen.spendvault.ui.util.SpendCurve
 import androidx.work.WorkManager
 import online.velozen.spendvault.work.SmsSyncWorker
 import kotlinx.coroutines.Dispatchers
@@ -101,6 +103,10 @@ data class DashboardUiState(
     val selectedMonth: YearMonth = YearMonth.now(),
     val monthOptions: List<YearMonth> = emptyList(),
     val merchantEmojis: Map<String, String> = emptyMap(),
+    val monthTxns: List<TransactionEntity> = emptyList(),
+    /** Running spend per day of [selectedMonth] (up to today) and of the month before it. */
+    val spendCurve: List<Long> = emptyList(),
+    val previousSpendCurve: List<Long> = emptyList(),
 )
 
 enum class TxnFilter(val label: String) {
@@ -248,6 +254,8 @@ class DashboardViewModel(private val container: AppContainer) : ViewModel() {
     @OptIn(ExperimentalCoroutinesApi::class)
     val state: StateFlow<DashboardUiState> = selectedMonth.flatMapLatest { month ->
         val (from, to) = Dates.monthRange(month)
+        val previousMonth = month.minusMonths(1)
+        val (previousFrom, previousTo) = Dates.monthRange(previousMonth)
         combine(
             repo.observeTotal("DEBIT", from, to - 1),
             repo.observeTotal("CREDIT", from, to - 1),
@@ -255,6 +263,7 @@ class DashboardViewModel(private val container: AppContainer) : ViewModel() {
             repo.observeCategoryTotals(from, to - 1),
             container.categoryRepository.observeCategories(),
             container.merchantRepository.observeAll(),
+            repo.observeBetween(previousFrom, previousTo - 1),
         ) { array: Array<Any?> ->
             val spend = array[0] as Long
             val income = array[1] as Long
@@ -285,6 +294,9 @@ class DashboardViewModel(private val container: AppContainer) : ViewModel() {
                 selectedMonth = month,
                 monthOptions = monthOptions,
                 merchantEmojis = merchantEmojis,
+                monthTxns = monthTxns,
+                spendCurve = SpendCurve.of(monthTxns, month),
+                previousSpendCurve = SpendCurve.of(array[6] as List<TransactionEntity>, previousMonth),
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DashboardUiState(monthOptions = monthOptions))
@@ -543,7 +555,7 @@ data class AccountSummary(
      * this card since the statement date. Subtracted from [billTotalDueMinor] for outstanding.
      */
     val paidTotalMinor: Long = 0L,
-    /** Total DEBIT spend from the last statement date to now (current cycle). */
+    /** Charges less refunds since the last statement: what the next bill holds so far. */
     val cycleSpendMinor: Long = 0L,
     /** Balance from a standalone balance-notification SMS ([BalanceSnapshotEntity]). */
     val snapshotBalanceMinor: Long? = null,
@@ -660,9 +672,7 @@ fun recordCardPayment(cardKey: String, amountMinor: Long, occurredAt: Long) = vi
         )
         val bill = container.cardBillDao.get(cardKey) ?: return@launch
         if (bill.paidAt != null) return@launch
-        val paid = repo.observeAll().first()
-            .filter { it.cardPaymentKey == cardKey && !it.isDuplicate && it.occurredAt >= bill.statementAt }
-            .sumOf { it.amountBaseMinor }
+        val paid = CardPayments.paidSince(repo.observeAll().first(), cardKey, bill.statementAt)
         if (paid >= bill.totalDueMinor) {
             container.cardBillDao.markPaid(cardKey, occurredAt, paid)
         }
@@ -716,22 +726,18 @@ fun recordCardPayment(cardKey: String, amountMinor: Long, occurredAt: Long) = vi
                 val bill = billByCard[key] ?: bag.senders[key]?.let { billByCard[it] }
                 // Cycle day: prefer parsed SMS value, fall back to user's stored preference.
                 val resolvedCycleDay = bill?.statementCycleDay ?: bag.cycleDays[key]
-                val cycleFrom = bill?.statementAt ?: start
-                val cycleSpend = all
-                    .filter {
-                        it.direction == "DEBIT" && !it.isDuplicate &&
-                            it.cardPaymentKey == null && it.occurredAt >= cycleFrom
-                    }
-                    .sumOf { it.amountBaseMinor }
+                val billFrom = bill?.statementAt ?: start
+                val cycleFrom = bill?.let { CardPayments.cycleStart(it.statementAt, now) } ?: start
+                val cycleSpend = CardPayments.netCharges(all.filter { it.occurredAt >= cycleFrom }).coerceAtLeast(0L)
                 // Payments applied to this card's statement: user-tagged transactions since the
                 // statement date, reconciled with any SMS-auto-detected payment via max() so the
                 // same payment counted twice does not over-reduce the outstanding. Searched across
                 // ALL transactions (a payment is usually debited from a bank, not the card itself).
-                val taggedPaid = txns
-                    .filter { it.cardPaymentKey == key && !it.isDuplicate && it.occurredAt >= cycleFrom }
-                    .sumOf { it.amountBaseMinor }
+                val taggedPaid = CardPayments.paidSince(txns, key, billFrom)
                 val paidTotal = maxOf(taggedPaid, bill?.paidAmountMinor ?: 0L)
-                val isCard = topChannel.equals("CARD", ignoreCase = true)
+                // Debit-card alerts also say CARD, but cash withdrawals give a bank account away.
+                val isCard = bill != null ||
+                    (topChannel.equals("CARD", ignoreCase = true) && all.none { it.channel == "ATM" })
                 // When no statement SMS was parsed but a cycle day is known, estimate the bill
                 // from the current cycle's spend so the card is never shown with a blank amount.
                 val estimatedBill = bill == null && isCard && resolvedCycleDay != null && cycleSpend > 0
@@ -744,7 +750,11 @@ fun recordCardPayment(cardKey: String, amountMinor: Long, occurredAt: Long) = vi
                     isCard = isCard,
                     balanceMinor = balanceByKey[key]?.balanceMinor,
                     balanceUpdatedAt = balanceByKey[key]?.updatedAt,
-                    totalDebitMinor = monthTxns.filter { it.direction == "DEBIT" }.sumOf { it.amountBaseMinor },
+                    totalDebitMinor = if (isCard) {
+                        CardPayments.netCharges(monthTxns).coerceAtLeast(0L)
+                    } else {
+                        monthTxns.filter { it.direction == "DEBIT" }.sumOf { it.amountBaseMinor }
+                    },
                     totalCreditMinor = monthTxns.filter { it.direction == "CREDIT" }.sumOf { it.amountBaseMinor },
                     txnCount = monthTxns.size,
                     lastActivityAt = all.maxOf { it.occurredAt },
@@ -757,7 +767,7 @@ fun recordCardPayment(cardKey: String, amountMinor: Long, occurredAt: Long) = vi
                     customName = bag.names[key],
                     statementCycleDay = resolvedCycleDay,
                     isEstimatedBill = estimatedBill,
-                    isStatementPaid = bill?.paidAt != null ||
+                    isStatementPaid = bill?.isFullyPaid == true ||
                         (bill != null && paidTotal >= bill.totalDueMinor),
                     paidAmountMinor = bill?.paidAmountMinor,
                     paidTotalMinor = paidTotal,
@@ -1711,12 +1721,13 @@ class TransactionDetailViewModel(private val container: AppContainer) : ViewMode
                 cardPaymentKey = cardKey,
                 excludedFromExpense = true,
                 categoryId = online.velozen.spendvault.data.DefaultCategories.CARD_PAYMENT_ID,
+                userVerified = true,
             )
             val bill = container.cardBillDao.get(cardKey)
             if (bill != null && bill.paidAt == null) {
-                val paid = container.transactionRepository.observeAll().first()
-                    .filter { it.cardPaymentKey == cardKey && !it.isDuplicate && it.occurredAt >= bill.statementAt }
-                    .sumOf { it.amountBaseMinor }
+                val paid = CardPayments.paidSince(
+                    container.transactionRepository.observeAll().first(), cardKey, bill.statementAt,
+                )
                 if (paid >= bill.totalDueMinor) {
                     container.cardBillDao.markPaid(cardKey, txn.occurredAt, paid)
                 }
@@ -1728,7 +1739,7 @@ class TransactionDetailViewModel(private val container: AppContainer) : ViewMode
     fun clearCardPayment(txn: TransactionEntity, onDone: (TransactionEntity) -> Unit = {}) =
         viewModelScope.launch {
             container.transactionRepository.clearCardPayment(txn)
-            onDone(txn.copy(cardPaymentKey = null, excludedFromExpense = false, categoryId = null))
+            onDone(txn.copy(cardPaymentKey = null, excludedFromExpense = false, categoryId = null, userVerified = true))
         }
 
     /** Gates the per-transaction AI debug section. Off by default (developer aid). */

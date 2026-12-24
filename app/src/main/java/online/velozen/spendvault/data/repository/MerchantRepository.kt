@@ -6,6 +6,7 @@ import online.velozen.spendvault.data.db.MerchantAliasEntity
 import online.velozen.spendvault.data.db.MerchantDao
 import online.velozen.spendvault.parser.MerchantNormalizer
 import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 /**
@@ -33,6 +34,25 @@ class MerchantRepository(
         val web = runCatching { resolver.resolve(MerchantNormalizer.display(rawMerchant)) }.getOrNull()
         return if (web != null) save(key, web, "WEB")
         else save(key, MerchantNormalizer.display(rawMerchant), "NORMALIZED")
+    }
+
+    /**
+     * Forget names an older version guessed that today's dictionary would not give, so they are
+     * resolved again. Names the user chose or renamed, and any with tags or settings, are kept.
+     */
+    suspend fun forgetOutdatedNames() {
+        for (a in dao.observeAll().first()) {
+            if (a.tags != null || a.logoEmoji != null || a.excludedFromExpense) continue
+            val current = MerchantDictionary.lookup(a.rawKey)
+            val outdated = when (a.source) {
+                "NORMALIZED" -> current != null && current != a.displayName &&
+                    MerchantNormalizer.key(a.displayName) == a.rawKey
+                "DICTIONARY" -> current != a.displayName && MerchantDictionary.isBrand(a.displayName)
+                else -> false
+            }
+            if (outdated) dao.deleteByKey(a.rawKey)
+        }
+        cache.clear()
     }
 
     /** User correction — wins over everything and is remembered for this merchant. */

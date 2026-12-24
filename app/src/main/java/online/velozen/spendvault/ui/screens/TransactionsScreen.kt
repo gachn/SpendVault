@@ -58,6 +58,11 @@ import androidx.compose.ui.unit.sp
 import online.velozen.spendvault.data.db.TransactionEntity
 import online.velozen.spendvault.ui.components.TransactionRow
 import online.velozen.spendvault.ui.util.Dates
+import online.velozen.spendvault.ui.theme.LL2
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.background
 import online.velozen.spendvault.ui.viewmodel.DateRangeFilter
 import online.velozen.spendvault.ui.viewmodel.TransactionsViewModel
 import online.velozen.spendvault.ui.viewmodel.TxnFilter
@@ -99,7 +104,6 @@ fun TransactionsScreen(
         .groupBy { Dates.date(it.occurredAt) }
         .entries.toList()
 
-    val glassBorder = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
 
     Column(Modifier.fillMaxSize()) {
 
@@ -108,11 +112,9 @@ fun TransactionsScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 8.dp),
-            shape = RoundedCornerShape(16.dp),
-            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.8f),
-            border = glassBorder,
+            color = Color.Transparent,
         ) {
-            Column(Modifier.padding(16.dp)) {
+            Column {
                 // Search bar row
                 Row(
                     Modifier.fillMaxWidth(),
@@ -122,8 +124,7 @@ fun TransactionsScreen(
                     Surface(
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
-                        border = glassBorder,
+                        color = LL2.Surface1,
                     ) {
                         TextField(
                             value = displayQuery,
@@ -131,7 +132,7 @@ fun TransactionsScreen(
                             singleLine = true,
                             placeholder = {
                                 Text(
-                                    "Search merchants, accounts, or tags…",
+                                    "Search transactions",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
                                 )
@@ -157,8 +158,7 @@ fun TransactionsScreen(
                     // More menu button
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        border = glassBorder,
+                        color = LL2.Surface1,
                         modifier = Modifier.size(48.dp),
                     ) {
                         IconButton(onClick = { showMenu = true }) {
@@ -209,17 +209,10 @@ fun TransactionsScreen(
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = MaterialTheme.colorScheme.primary,
                                 selectedLabelColor     = MaterialTheme.colorScheme.onPrimary,
-                                containerColor         = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                containerColor         = LL2.Surface1,
                                 labelColor             = MaterialTheme.colorScheme.onSurfaceVariant,
                             ),
-                            border = FilterChipDefaults.filterChipBorder(
-                                enabled = true,
-                                selected = selected,
-                                selectedBorderColor = MaterialTheme.colorScheme.primary,
-                                borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f),
-                                selectedBorderWidth = 0.dp,
-                                borderWidth = 0.5.dp,
-                            ),
+                            border = null,
                         )
                     }
 
@@ -262,17 +255,10 @@ fun TransactionsScreen(
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = MaterialTheme.colorScheme.primary,
                             selectedLabelColor     = MaterialTheme.colorScheme.onPrimary,
-                            containerColor         = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            containerColor         = LL2.Surface1,
                             labelColor             = MaterialTheme.colorScheme.onSurfaceVariant,
                         ),
-                        border = FilterChipDefaults.filterChipBorder(
-                            enabled = true,
-                            selected = dateSelected,
-                            selectedBorderColor = MaterialTheme.colorScheme.primary,
-                            borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f),
-                            selectedBorderWidth = 0.dp,
-                            borderWidth = 0.5.dp,
-                        ),
+                        border = null,
                     )
 
                     // "More Filters" chip with filter icon
@@ -303,17 +289,10 @@ fun TransactionsScreen(
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = MaterialTheme.colorScheme.primary,
                             selectedLabelColor     = MaterialTheme.colorScheme.onPrimary,
-                            containerColor         = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            containerColor         = LL2.Surface1,
                             labelColor             = MaterialTheme.colorScheme.onSurfaceVariant,
                         ),
-                        border = FilterChipDefaults.filterChipBorder(
-                            enabled = true,
-                            selected = hasExtraFilters,
-                            selectedBorderColor = MaterialTheme.colorScheme.primary,
-                            borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f),
-                            selectedBorderWidth = 0.dp,
-                            borderWidth = 0.5.dp,
-                        ),
+                        border = null,
                     )
 
                     if (state.filters.activeCount > 0) {
@@ -348,7 +327,7 @@ fun TransactionsScreen(
                         onClick = onOpenReview,
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(16.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        color = LL2.Surface1,
                         border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
                     ) {
                         Row(
@@ -402,40 +381,37 @@ fun TransactionsScreen(
                             Spacer(Modifier.height(24.dp))
                         }
                         Text(
-                            dateLabel.uppercase(),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.outline,
-                            letterSpacing = 1.2.sp,
+                            dateLabel,
+                            color = LL2.TextMuted,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
                         )
                     }
 
-                    // Individual transaction cards
-                    txns.forEachIndexed { i, txn ->
-                        item {
-                            val isManual = txn.channel == online.velozen.spendvault.data.db.TransactionChannel.MANUAL
-                            Surface(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(16.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                                border = glassBorder,
-                            ) {
-                                TransactionRow(
-                                    txn,
-                                    state.categories,
-                                    merchantEmojis = state.merchantEmojis,
-                                    onClick = { if (isManual) onEditTransaction(txn) else onTransactionClick(txn) },
-                                )
-                            }
-                            if (i < txns.size - 1) {
-                                Spacer(Modifier.height(4.dp))
-                            }
+                    // One panel per day, rows split by hairlines
+                    itemsIndexed(txns, key = { _, t -> t.id }) { i, txn ->
+                        val isManual = txn.channel == online.velozen.spendvault.data.db.TransactionChannel.MANUAL
+                        val top = if (i == 0) 14.dp else 0.dp
+                        val bottom = if (i == txns.lastIndex) 14.dp else 0.dp
+                        Column(
+                            Modifier.fillMaxWidth()
+                                .clip(RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom))
+                                .background(LL2.Surface1),
+                        ) {
+                            if (i > 0) HorizontalDivider(Modifier.padding(start = 68.dp), color = LL2.Outline)
+                            TransactionRow(
+                                txn,
+                                state.categories,
+                                merchantEmojis = state.merchantEmojis,
+                                onClick = { if (isManual) onEditTransaction(txn) else onTransactionClick(txn) },
+                            )
                         }
                     }
                 }
             }
 
-            item { Spacer(Modifier.height(24.dp)) }
+            item { Spacer(Modifier.height(96.dp)) } // room for the add button
         }
     }
 }
@@ -470,17 +446,10 @@ private fun FilterPanel(vm: TransactionsViewModel, activeCount: Int) {
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = MaterialTheme.colorScheme.primary,
                         selectedLabelColor     = MaterialTheme.colorScheme.onPrimary,
-                        containerColor         = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        containerColor         = LL2.Surface1,
                         labelColor             = MaterialTheme.colorScheme.onSurfaceVariant,
                     ),
-                    border = FilterChipDefaults.filterChipBorder(
-                        enabled = true,
-                        selected = f.dateRange == r,
-                        selectedBorderColor = MaterialTheme.colorScheme.primary,
-                        borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f),
-                        selectedBorderWidth = 0.dp,
-                        borderWidth = 0.5.dp,
-                    ),
+                    border = null,
                 )
             }
         }
@@ -496,17 +465,10 @@ private fun FilterPanel(vm: TransactionsViewModel, activeCount: Int) {
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = MaterialTheme.colorScheme.primary,
                         selectedLabelColor     = MaterialTheme.colorScheme.onPrimary,
-                        containerColor         = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        containerColor         = LL2.Surface1,
                         labelColor             = MaterialTheme.colorScheme.onSurfaceVariant,
                     ),
-                    border = FilterChipDefaults.filterChipBorder(
-                        enabled = true,
-                        selected = f.categoryId == null,
-                        selectedBorderColor = MaterialTheme.colorScheme.primary,
-                        borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f),
-                        selectedBorderWidth = 0.dp,
-                        borderWidth = 0.5.dp,
-                    ),
+                    border = null,
                 )
                 FilterChip(
                     selected = f.categoryId == TransactionsViewModel.UNCATEGORIZED_CATEGORY_ID,
@@ -516,17 +478,10 @@ private fun FilterPanel(vm: TransactionsViewModel, activeCount: Int) {
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = MaterialTheme.colorScheme.primary,
                         selectedLabelColor     = MaterialTheme.colorScheme.onPrimary,
-                        containerColor         = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        containerColor         = LL2.Surface1,
                         labelColor             = MaterialTheme.colorScheme.onSurfaceVariant,
                     ),
-                    border = FilterChipDefaults.filterChipBorder(
-                        enabled = true,
-                        selected = f.categoryId == TransactionsViewModel.UNCATEGORIZED_CATEGORY_ID,
-                        selectedBorderColor = MaterialTheme.colorScheme.primary,
-                        borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f),
-                        selectedBorderWidth = 0.dp,
-                        borderWidth = 0.5.dp,
-                    ),
+                    border = null,
                 )
                 state.categories.values.forEach { cat ->
                     val catSelected = f.categoryId == cat.id
@@ -538,17 +493,10 @@ private fun FilterPanel(vm: TransactionsViewModel, activeCount: Int) {
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = MaterialTheme.colorScheme.primary,
                             selectedLabelColor     = MaterialTheme.colorScheme.onPrimary,
-                            containerColor         = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            containerColor         = LL2.Surface1,
                             labelColor             = MaterialTheme.colorScheme.onSurfaceVariant,
                         ),
-                        border = FilterChipDefaults.filterChipBorder(
-                            enabled = true,
-                            selected = catSelected,
-                            selectedBorderColor = MaterialTheme.colorScheme.primary,
-                            borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f),
-                            selectedBorderWidth = 0.dp,
-                            borderWidth = 0.5.dp,
-                        ),
+                        border = null,
                     )
                 }
             }
@@ -565,17 +513,10 @@ private fun FilterPanel(vm: TransactionsViewModel, activeCount: Int) {
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = MaterialTheme.colorScheme.primary,
                         selectedLabelColor     = MaterialTheme.colorScheme.onPrimary,
-                        containerColor         = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        containerColor         = LL2.Surface1,
                         labelColor             = MaterialTheme.colorScheme.onSurfaceVariant,
                     ),
-                    border = FilterChipDefaults.filterChipBorder(
-                        enabled = true,
-                        selected = f.accountKey == null,
-                        selectedBorderColor = MaterialTheme.colorScheme.primary,
-                        borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f),
-                        selectedBorderWidth = 0.dp,
-                        borderWidth = 0.5.dp,
-                    ),
+                    border = null,
                 )
                 state.accounts.forEach { acct ->
                     val acctSelected = f.accountKey == acct
@@ -587,17 +528,10 @@ private fun FilterPanel(vm: TransactionsViewModel, activeCount: Int) {
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = MaterialTheme.colorScheme.primary,
                             selectedLabelColor     = MaterialTheme.colorScheme.onPrimary,
-                            containerColor         = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            containerColor         = LL2.Surface1,
                             labelColor             = MaterialTheme.colorScheme.onSurfaceVariant,
                         ),
-                        border = FilterChipDefaults.filterChipBorder(
-                            enabled = true,
-                            selected = acctSelected,
-                            selectedBorderColor = MaterialTheme.colorScheme.primary,
-                            borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f),
-                            selectedBorderWidth = 0.dp,
-                            borderWidth = 0.5.dp,
-                        ),
+                        border = null,
                     )
                 }
             }

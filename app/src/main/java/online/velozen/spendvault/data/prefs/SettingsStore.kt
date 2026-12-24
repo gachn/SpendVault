@@ -177,6 +177,13 @@ class SettingsStore(context: Context) {
         prefs.edit().putString(KEY_LAST_APPLIED_CURRENCY, code).apply()
     }
 
+    /** Which SmsProcessor.PARSER_VERSION last read the stored SMS history; 0 = before versioning. */
+    fun historyParserVersion(): Int = prefs.getInt(KEY_HISTORY_PARSER_VERSION, 0)
+
+    fun setHistoryParserVersion(version: Int) {
+        prefs.edit().putInt(KEY_HISTORY_PARSER_VERSION, version).apply()
+    }
+
     /** Synchronous read for app-launch gating (before any flow is collected). */
     fun isAppLockEnabled(): Boolean = prefs.getBoolean(KEY_APP_LOCK, false)
     fun gracePeriodSec(): Int = prefs.getInt(KEY_GRACE_SEC, 30)
@@ -325,6 +332,7 @@ class SettingsStore(context: Context) {
         const val KEY_PRIMARY_CURRENCY = "primary_currency_override"
         const val KEY_DETECTED_CURRENCY = "primary_currency_detected"
         const val KEY_LAST_APPLIED_CURRENCY = "primary_currency_last_applied"
+        private const val KEY_HISTORY_PARSER_VERSION = "history_parser_version"
         const val KEY_ONBOARDING_COMPLETED = "onboarding_completed"
         const val KEY_ACCT_NAME_PREFIX = "acct_name_"
         const val KEY_CYCLE_DAY_PREFIX = "cycle_day_"

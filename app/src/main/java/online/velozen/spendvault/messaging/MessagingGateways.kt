@@ -5,6 +5,7 @@ import online.velozen.spendvault.data.db.ConversationEntity
 import online.velozen.spendvault.data.db.ConversationWithTxn
 import online.velozen.spendvault.data.db.MessageEntity
 import online.velozen.spendvault.data.db.MessageWithTxn
+import online.velozen.spendvault.data.db.OfferMessage
 
 /*
  * Narrow interfaces the messaging ViewModels depend on, so they are unit-tested with fakes
@@ -17,6 +18,9 @@ interface ConversationStore {
     fun observeConversations(): Flow<List<ConversationWithTxn>>
     fun observeConversation(threadId: Long): Flow<ConversationEntity?>
     fun observeThread(threadId: Long): Flow<List<MessageWithTxn>>
+
+    /** Newest [limit] promotional messages outside archived, blocked and spam threads. */
+    fun observeOffers(limit: Int): Flow<List<OfferMessage>>
 
     suspend fun setPinned(threadId: Long, pinned: Boolean)
     suspend fun setMuted(threadId: Long, muted: Boolean)

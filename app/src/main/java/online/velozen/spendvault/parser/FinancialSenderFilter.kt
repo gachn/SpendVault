@@ -32,7 +32,7 @@ object FinancialSenderFilter {
             // ---- Scheduled commercial banks ----
             "HDFCBK|HDFCBN|" +                         // HDFC Bank
             "ICICIB|ICICIC|ICICIT|" +                   // ICICI Bank
-            "SBIINB|SBINB|SBISMS|" +                   // State Bank of India
+            "SBIINB|SBINB|SBISMS|SBYONO|SBIPSG|SBIUPI|CBSSBI|ATMSBI|" +                   // State Bank of India
             "AXISBK|AXISBN|" +                          // Axis Bank
             "KOTAKB|KOTAKM|" +                          // Kotak Mahindra Bank
             "PNBSMS|PNBALR|" +                          // Punjab National Bank
@@ -43,7 +43,7 @@ object FinancialSenderFilter {
             "IDFCFB|IDFCBN|" +                          // IDFC First Bank
             "INDUSL|INDUSB|" +                          // IndusInd Bank
             "YESBK|YESBNK|" +                           // Yes Bank
-            "FDRLBK|FDRBNK|" +                          // Federal Bank
+            "FDRLBK|FDRBNK|FEDBNK|" +                   // Federal Bank
             "IDBIBK|IDBIBN|" +                          // IDBI Bank
             "UCOBK|UCOBNK|" +                           // UCO Bank
             "CENTBK|CENTBN|" +                          // Central Bank of India
@@ -51,7 +51,7 @@ object FinancialSenderFilter {
             "DCBBNK|DCBANK|" +                          // DCB Bank
             "SCBANK|SCBBNK|" +                          // Standard Chartered
             "CITIBK|CITIBN|" +                          // Citibank
-            "HSBCIN|HSBCBK|" +                          // HSBC
+            "HSBCIN|HSBCIM|HSBCBK|" +                   // HSBC
             "TMBLBK|TMBBNK|" +                          // Tamilnad Mercantile Bank
             "KVBBNK|KVBSMS|" +                          // Karur Vysya Bank
             "SVCBNK|SVCBAN|" +                          // SVC Co-operative Bank
@@ -83,7 +83,7 @@ object FinancialSenderFilter {
             "LICHOU|LICHI|" +                           // LIC Housing Finance
             "SHRIRAM|SHRFIN|" +                         // Shriram Finance
             "MAHFINL|MAFIN|" +                          // Mahindra Finance
-            "AMEXIN|AMEXBN" +                           // American Express India
+            "AMEXIN|AMEXBN|MYAMEX" +                    // American Express India
             ")",
     )
 

@@ -16,12 +16,27 @@ object MerchantNormalizer {
     // Dropped from the display name (minimal — keep brand words intact).
     private val displayNoise = setOf("pvt", "ltd", "limited", "private", "inc", "llp")
 
+    /** "NETFLIX via UPI Autopay mandate", "ASHA from UPI App": how it was paid, not who was paid. */
+    private val upiSuffix = Regex("(?i)\\s+(?:via|from)\\s+UPI\\s+(?:app|auto\\s?pay)\\b.*$")
+
+    /** Whether [name] still carries the bank's wording about how it was paid. */
+    fun hasUpiSuffix(name: String): Boolean = upiSuffix.containsMatchIn(name)
+
     /**
      * Strips a payment-aggregator prefix before a '*' (e.g. "RAZ*Swiggy", "CAS*Swiggy",
      * "PAYU*Bookmyshow" → keep the part after the last '*') so the real brand is matched.
      */
-    private fun stripAggregator(raw: String): String =
-        if (raw.contains('*')) raw.substringAfterLast('*').trim().ifBlank { raw } else raw
+    private fun stripAggregator(span: String): String {
+        val raw = span.replace(upiSuffix, "").ifBlank { span }
+        return if (raw.contains('*')) {
+            val before = raw.substringBefore('*').trim()
+            val after = raw.substringAfterLast('*').trim()
+            // "LEETCODE*CO": the brand comes first and the rest is a cut-off suffix.
+            if (after.count(Char::isLetterOrDigit) < 4 && before.length > 4) before else after.ifBlank { raw }
+        } else {
+            raw
+        }
+    }
 
     /** Canonical, spaceless, lowercase key, e.g. "swiggystores@hdfc" → "swiggy". */
     fun key(raw: String): String =

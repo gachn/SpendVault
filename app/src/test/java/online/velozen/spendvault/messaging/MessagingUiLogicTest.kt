@@ -5,6 +5,8 @@ import online.velozen.spendvault.inbox.InboxCategory
 import online.velozen.spendvault.inbox.SenderRule
 import online.velozen.spendvault.ui.messages.MessagingLaunch
 import online.velozen.spendvault.ui.messages.MessagingRoutes
+import online.velozen.spendvault.ui.messages.keepsScreenOnOtpTap
+import online.velozen.spendvault.ui.nav.Dest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -107,5 +109,19 @@ class MessagingUiLogicTest {
         assertEquals(MessagingLaunch.OpenTransaction(9), MessagingLaunch.from(null, null, 7, null, otpId = null, transactionId = 9))
         assertEquals(MessagingLaunch.OpenThread(7), MessagingLaunch.from(null, null, 7, null, otpId = -1, transactionId = 0))
         assertNull(MessagingLaunch.from(null, null, null, null, otpId = 0, transactionId = -1))
+    }
+
+    @Test fun otpsHaveNoBottomTab() {
+        assertEquals(listOf("Messages", "Finance", "Insights"), Dest.entries.filter { it.tabOf == null }.map { it.label })
+    }
+
+    @Test fun otpTap_leavesTabsButKeepsScreensBelowTheInbox() {
+        // Cold start (no destination yet) and every tab: the inbox at the bottom of the stack is shown.
+        assertFalse(keepsScreenOnOtpTap(null))
+        Dest.entries.forEach { assertFalse(it.route, keepsScreenOnOtpTap(it.route)) }
+        // A draft or a half-filled form must survive: Back returns to it.
+        listOf(MessagingRoutes.THREAD, MessagingRoutes.COMPOSE, MessagingRoutes.TRANSACTION, "settings").forEach {
+            assertTrue(it, keepsScreenOnOtpTap(it))
+        }
     }
 }

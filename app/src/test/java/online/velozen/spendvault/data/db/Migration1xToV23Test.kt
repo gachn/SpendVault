@@ -164,8 +164,8 @@ class Migration1xToV23Test {
             st.executeQuery(sql).use { rs -> buildList { while (rs.next()) add(read(rs)) } }
         }
 
-    private companion object {
-        val V2_TABLES = listOf("messages", "conversations", "message_fts", "otps")
+    internal companion object {
+        private val V2_TABLES = listOf("messages", "conversations", "message_fts", "otps")
 
         /** The `db.execSQL("…")` literals inside Room's generated `createAllTables`. */
         fun createAllTables(java: String): List<String> {

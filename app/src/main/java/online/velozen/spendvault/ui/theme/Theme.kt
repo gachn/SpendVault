@@ -43,6 +43,13 @@ private val LightColorScheme = lightColorScheme(
     surfaceTint = md_theme_light_surfaceTint,
     outlineVariant = md_theme_light_outlineVariant,
     scrim = md_theme_light_scrim,
+    surfaceContainerLowest = md_theme_light_surfaceContainerLowest,
+    surfaceContainerLow = md_theme_light_surfaceContainerLow,
+    surfaceContainer = md_theme_light_surfaceContainer,
+    surfaceContainerHigh = md_theme_light_surfaceContainerHigh,
+    surfaceContainerHighest = md_theme_light_surfaceContainerHighest,
+    surfaceBright = md_theme_light_surfaceBright,
+    surfaceDim = md_theme_light_surfaceDim,
 )
 
 private val DarkColorScheme = darkColorScheme(
@@ -88,6 +95,7 @@ private val DarkColorScheme = darkColorScheme(
 data class ExtendedColors(val debit: Color, val credit: Color)
 
 private val LuminousExtendedColors = ExtendedColors(debit = Expense, credit = Income)
+private val LightExtendedColors = ExtendedColors(debit = LL2Palette.Light.debit, credit = LL2Palette.Light.credit)
 
 val LocalExtendedColors = staticCompositionLocalOf { LuminousExtendedColors }
 
@@ -118,7 +126,7 @@ fun SpendVaultTheme(
         }
     }
 
-    CompositionLocalProvider(LocalExtendedColors provides LuminousExtendedColors) {
+    CompositionLocalProvider(LocalExtendedColors provides if (darkTheme) LuminousExtendedColors else LightExtendedColors) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = SpendLensTypography,

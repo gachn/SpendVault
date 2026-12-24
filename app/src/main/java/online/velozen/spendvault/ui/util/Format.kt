@@ -14,7 +14,25 @@ object Money {
             "AUD", "CAD", "SGD", "HKD", "NZD" -> "$"; "KRW" -> "₩"; "THB" -> "฿"
             else -> "$currency "
         }
+        if (currency == "INR") return symbol + lakhGrouped(amountMinor)
         return symbol + String.format(Locale.getDefault(), "%,.2f", amountMinor / 100.0)
+    }
+
+    /** [format] rounded to whole units, for headlines and tiles: "₹1,25,033". */
+    fun whole(amountMinor: Long, currency: String): String {
+        val abs = kotlin.math.abs(amountMinor)
+        val rounded = (abs + 50) / 100 * 100
+        return format(if (amountMinor < 0) -rounded else rounded, currency).dropLast(3)
+    }
+
+    /** Indian digit grouping: 12503301 paise is "1,25,033.01". */
+    private fun lakhGrouped(amountMinor: Long): String {
+        val abs = kotlin.math.abs(amountMinor)
+        val whole = (abs / 100).toString()
+        val head = whole.dropLast(3).reversed().chunked(2).joinToString(",").reversed()
+        val grouped = if (head.isEmpty()) whole else "$head,${whole.takeLast(3)}"
+        val paise = (abs % 100).toString().padStart(2, '0')
+        return "${if (amountMinor < 0) "-" else ""}$grouped.$paise"
     }
 
     fun compact(amountMinor: Long, currency: String): String {
@@ -34,6 +52,21 @@ object Money {
 }
 
 object Dates {
+    /** Calendar days from today to [due]: 0 today, 1 tomorrow, negative once past. */
+    fun daysUntil(due: Long, now: Long = System.currentTimeMillis(), zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): Long {
+        fun day(at: Long) = java.time.Instant.ofEpochMilli(at).atZone(zone).toLocalDate()
+        return java.time.temporal.ChronoUnit.DAYS.between(day(now), day(due))
+    }
+
+    /** "1st", "2nd", "3rd", "11th", "21st" for a day of the month. */
+    fun ordinal(day: Int): String = day.toString() + when {
+        day in 11..13 -> "th"
+        day % 10 == 1 -> "st"
+        day % 10 == 2 -> "nd"
+        day % 10 == 3 -> "rd"
+        else -> "th"
+    }
+
     private val zone: ZoneId = ZoneId.systemDefault()
     private val dayFmt = DateTimeFormatter.ofPattern("d MMM", Locale.getDefault())
     private val fullDateFmt = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.getDefault())
@@ -65,6 +98,9 @@ object Dates {
 
     /** "June 2026" for a given [YearMonth]. */
     fun label(ym: YearMonth): String = ym.atDay(1).atStartOfDay(zone).format(monthFmt)
+
+    /** "June" for a given [YearMonth]. */
+    fun monthName(ym: YearMonth): String = ym.format(DateTimeFormatter.ofPattern("MMMM", Locale.getDefault()))
 
     /** Last [count] months, newest first, ending with the current month. */
     fun recentMonths(count: Int = 12): List<YearMonth> {

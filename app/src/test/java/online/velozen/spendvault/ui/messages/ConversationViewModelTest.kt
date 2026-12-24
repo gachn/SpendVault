@@ -3,7 +3,9 @@ package online.velozen.spendvault.ui.messages
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -61,6 +63,115 @@ class ConversationViewModelTest {
         ConversationViewModel(1, store, FakeSms())
         runCurrent()
         assertEquals(listOf("read 1"), store.calls)
+    }
+
+    @Test fun unreadOnOpen_isCountedBeforeThreadIsMarkedRead() = runTest(dispatcher) {
+        store.messages.value = listOf(
+            msg(1), msg(2, read = false), msg(3, read = false), msg(4, read = false),
+            msg(5, direction = MessageDirection.OUT, read = false), msg(6, threadId = 2, read = false),
+        )
+        val vm = ConversationViewModel(1, store, FakeSms())
+        runCurrent()
+        assertEquals(3, vm.unreadOnOpen.value)
+        assertEquals(listOf("read 1"), store.calls)
+        assertTrue(store.messages.value.filter { it.threadId == 1L }.all { it.isRead })
+    }
+
+    @Test fun unreadOnOpen_clearsAfterFiveSeconds() = runTest(dispatcher) {
+        store.messages.value = listOf(msg(1, read = false))
+        val vm = ConversationViewModel(1, store, FakeSms())
+        runCurrent()
+        advanceTimeBy(4_999)
+        runCurrent()
+        assertEquals(1, vm.unreadOnOpen.value)
+        advanceTimeBy(1)
+        runCurrent()
+        assertEquals(0, vm.unreadOnOpen.value)
+    }
+
+    @Test fun unreadOnOpen_staysZeroWhenEverythingWasRead() = runTest(dispatcher) {
+        store.messages.value = listOf(msg(1), msg(2))
+        val vm = ConversationViewModel(1, store, FakeSms())
+        val seen = mutableListOf<Int>()
+        backgroundScope.launch { vm.unreadOnOpen.collect { seen += it } }
+        runCurrent()
+        advanceTimeBy(6_000)
+        runCurrent()
+        assertEquals(listOf(0), seen)
+    }
+
+    @Test fun unreadOnOpen_ignoresMessagesArrivingLater() = runTest(dispatcher) {
+        store.messages.value = listOf(msg(1, read = false), msg(2, read = false))
+        val vm = ConversationViewModel(1, store, FakeSms())
+        runCurrent()
+        store.messages.value += msg(3, read = false)
+        runCurrent()
+        assertEquals(2, vm.unreadOnOpen.value)
+        advanceTimeBy(5_000)
+        runCurrent()
+        store.messages.value += msg(4, read = false)
+        runCurrent()
+        assertEquals(0, vm.unreadOnOpen.value)
+        // Each arrival is still marked read.
+        assertEquals(List(3) { "read 1" }, store.calls)
+    }
+
+    @Test fun unreadOnOpen_doesNotComeBackAfterLeavingTheScreen() = runTest(dispatcher) {
+        store.messages.value = listOf(msg(1, read = false))
+        val vm = ConversationViewModel(1, store, FakeSms())
+        runCurrent()
+        vm.dismissUnreadOnOpen()
+        runCurrent()
+        assertEquals(0, vm.unreadOnOpen.value)
+    }
+
+    @Test fun unreadDescription_singularAndPlural() {
+        assertEquals("1 unread message", unreadDescription(1))
+        assertEquals("12 unread messages", unreadDescription(12))
+    }
+
+    private fun rows(vararg ids: Long, at: (Long) -> Long = { it }) = ThreadScroll.newestFirst(
+        ThreadGrouping.group(ids.map { MessageWithTxn(msg(it, at = at(it)), null, null, null) }, ZoneOffset.UTC),
+    )
+
+    private fun arrival(rows: List<ThreadItem>, lastNewest: String?, row: Int, offset: Int = 0, laidOut: Boolean = true) =
+        ThreadScroll.rowAfterArrival(rows, lastNewest, row, offset, bottomSlop = 24, laidOut = laidOut)
+
+    @Test fun rows_startAtLastMessageAndEndWithItsDayHeader() {
+        val day = 86_400_000L
+        assertEquals(
+            listOf("msg-3", "day-1970-01-02", "msg-2", "msg-1", "day-1970-01-01"),
+            rows(1, 2, 3) { if (it == 3L) day else it }.map { it.key },
+        )
+    }
+
+    @Test fun rowOf_findsFocusedMessage() {
+        assertEquals(2, ThreadScroll.rowOf(rows(1, 2, 3), 1))
+        assertNull(ThreadScroll.rowOf(rows(1, 2, 3), 9))
+        assertNull(ThreadScroll.rowOf(rows(1, 2, 3), null))
+    }
+
+    @Test fun arrival_atBottomShowsNewMessage() {
+        assertEquals(0, arrival(rows(1, 2, 3), "msg-2", row = 0))
+        assertEquals(0, arrival(rows(1, 2, 3), "msg-2", row = 0, offset = 24))
+        assertEquals(0, arrival(rows(1, 2, 3), "msg-2", row = 0, laidOut = false))
+    }
+
+    @Test fun arrival_whileReadingOlderMessagesKeepsPosition() {
+        assertNull(arrival(rows(1, 2, 3), "msg-2", row = 0, offset = 25))
+        assertNull(arrival(rows(1, 2, 3), "msg-2", row = 1))
+    }
+
+    @Test fun arrival_whileAwayShiftsTheRestoredRow() {
+        val day = 86_400_000L
+        // Message 3 and its day header were added below the reader.
+        assertEquals(3, arrival(rows(1, 2, 3) { if (it == 3L) day else it }, "msg-2", row = 1, laidOut = false))
+    }
+
+    @Test fun arrival_ignoresFirstLoadAndDeletedNewest() {
+        assertNull(arrival(rows(1, 2), null, row = 0))
+        assertNull(arrival(rows(1, 2), "msg-2", row = 0))
+        assertNull(arrival(rows(1, 2), "msg-3", row = 0))
     }
 
     @Test fun send_fullMode_sendsAndClearsDraft() = runTest(dispatcher) {

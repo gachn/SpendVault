@@ -16,11 +16,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -30,8 +25,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -39,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import online.velozen.spendvault.data.db.TransactionEntity
 import online.velozen.spendvault.ui.components.LocalPrimaryCurrency
+import online.velozen.spendvault.ui.components.ShareBar
 import online.velozen.spendvault.ui.theme.BankBranding
 import online.velozen.spendvault.ui.theme.JakartaSans
 import online.velozen.spendvault.ui.theme.LL2
@@ -48,12 +42,10 @@ import online.velozen.spendvault.ui.viewmodel.AccountsViewModel
 import online.velozen.spendvault.ui.viewmodel.CreditCardSummary
 import online.velozen.spendvault.ui.viewmodel.CreditCardTile
 
-private val PaidColor = Color(0xFFFFE2A1)
-
 /**
- * Credit cards (SPEC §10 P0-e): its own screen, separate from bank accounts. Header total
- * outstanding + next due, then one gradient tile per card with outstanding, min due, due date and
- * a limit-used bar. Tapping a tile opens the shared account detail (statement day, payments).
+ * Credit cards (SPEC §10 P0-e): its own screen, separate from bank accounts. Total to pay
+ * and next due date, then one tile per card with what is owed, new spend, due date and a
+ * limit-used bar. Tapping a tile opens the shared account detail (statement day, payments).
  */
 @Composable
 fun CreditCardsScreen(
@@ -99,27 +91,40 @@ fun CreditCardsScreen(
             }
             item {
                 Column(
-                    Modifier.fillMaxWidth().clip(LL2.RadiusCard).background(LL2.Surface1).padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
-                    Text("Total outstanding", color = LL2.TextMuted, fontSize = 13.sp)
-                    Text(
-                        Money.format(summary.totalOutstandingMinor, currency),
-                        fontFamily = JakartaSans,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 34.sp,
-                        color = if (summary.totalOutstandingMinor > 0) LL2.Warning else LL2.Credit,
-                    )
-                    val next = summary.nextDueDate?.let { " · Next due ${Dates.day(it)}" } ?: ""
-                    Text(
-                        "${summary.count} card${if (summary.count == 1) "" else "s"}$next",
-                        color = LL2.TextMuted,
-                        fontSize = 13.sp,
-                    )
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Total to pay", color = LL2.TextMuted, fontSize = 14.sp)
+                            Text(
+                                Money.whole(summary.totalOutstandingMinor, currency),
+                                fontFamily = JakartaSans,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 40.sp,
+                                letterSpacing = (-1).sp,
+                                color = LL2.Text,
+                                maxLines = 1,
+                            )
+                        }
+                        summary.nextDueDate?.let {
+                            Column(Modifier.padding(bottom = 6.dp), horizontalAlignment = Alignment.End) {
+                                Text("Next due", color = LL2.TextMuted, fontSize = 13.sp)
+                                Text(Dates.day(it), color = LL2.Warning, fontFamily = JakartaSans, fontWeight = FontWeight.SemiBold, fontSize = 20.sp)
+                            }
+                        }
+                    }
+                    if (summary.totalUnbilledMinor > 0) {
+                        Text(
+                            "${Money.whole(summary.totalUnbilledMinor, currency)} new since the last statements",
+                            color = LL2.TextMuted,
+                            fontSize = 13.sp,
+                        )
+                    }
                 }
             }
             items(summary.tiles, key = { it.accountKey }) { tile ->
-                CreditCardTileView(tile, currency, Modifier.fillMaxWidth().height(196.dp)) { openKey = tile.accountKey }
+                CreditCardTileView(tile, currency) { openKey = tile.accountKey }
             }
             smartInsight(state.cards, currency)?.let { insight ->
                 item { SmartInsightModule(insight) }
@@ -129,106 +134,74 @@ fun CreditCardsScreen(
     }
 }
 
-/** Gradient card tile used on the Credit cards screen (full size) and Finance home (compact). */
+/** One card: what is owed, what is new, when it is due, and how much of the limit is used. */
 @Composable
-fun CreditCardTileView(
-    tile: CreditCardTile,
-    currency: String,
-    modifier: Modifier = Modifier,
-    compact: Boolean = false,
-    onClick: () -> Unit,
-) {
-    val brand = BankBranding.forAccount(tile.accountKey, tile.topSender)
-    Box(
-        modifier
-            .clip(RoundedCornerShape(18.dp))
-            .background(
-                Brush.linearGradient(
-                    listOf(brand.primary, brand.secondary),
-                    start = Offset(0f, 0f),
-                    end = Offset(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY),
-                ),
-            )
-            .clickable(onClick = onClick)
-            .padding(if (compact) 14.dp else 18.dp),
+private fun CreditCardTileView(tile: CreditCardTile, currency: String, onClick: () -> Unit) {
+    val due = dueLabel(tile)
+    Column(
+        Modifier.fillMaxWidth().clip(LL2.RadiusCard).background(LL2.Surface1).clickable(onClick = onClick).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            BankChip(tile.displayName, BankBranding.forAccount(tile.accountKey, tile.topSender))
+            Text(
+                tile.displayName,
+                color = LL2.Text,
+                fontFamily = JakartaSans,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 16.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            tile.mask?.let { Text("ends $it", color = LL2.TextMuted, fontSize = 13.sp, maxLines = 1) }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            CardFigure(if (tile.isEstimated) "To pay (est.)" else "To pay", Money.whole(tile.outstandingMinor, currency), LL2.Text, Modifier.weight(1.2f))
+            CardFigure("New spend", Money.whole(tile.unbilledMinor, currency), LL2.Text, Modifier.weight(1f))
+            CardFigure(due.heading, due.value, due.color, Modifier.weight(0.9f))
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            tile.utilisation?.let {
+                ShareBar(it, if (it >= HIGH_USE) LL2.Warning else LL2.Primary, height = 5.dp)
+            }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(
-                    tile.displayName,
-                    color = brand.onCard,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = if (compact) 13.sp else 15.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-                tile.mask?.let {
-                    Text("•••• $it", color = brand.onCard.copy(alpha = 0.8f), fontSize = 12.sp)
-                }
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    if (tile.isEstimated) "Outstanding (est.)" else "Outstanding",
-                    color = brand.onCard.copy(alpha = 0.75f),
+                    tile.limitMinor?.let { "Limit ${Money.whole(it, currency)}" } ?: "Limit not known yet",
+                    color = LL2.TextMuted,
                     fontSize = 12.sp,
                 )
-                Text(
-                    Money.format(tile.outstandingMinor, currency),
-                    color = if (compact && tile.dueSoon) LL2.Warning else brand.onCard,
-                    fontFamily = JakartaSans,
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = if (compact) 20.sp else 28.sp,
-                )
+                tile.utilisation?.let { Text("${(it * 100).toInt()}% used", color = LL2.TextMuted, fontSize = 12.sp) }
             }
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (!compact) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(
-                            tile.minDueMinor?.let { "Min due ${Money.format(it, currency)}" } ?: "",
-                            color = brand.onCard.copy(alpha = 0.85f),
-                            fontSize = 12.sp,
-                        )
-                        Text(dueText(tile), color = PaidColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                    }
-                } else {
-                    Text(dueText(tile), color = PaidColor, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                }
-                LimitBar(tile.utilisation, height = if (compact) 4.dp else 6.dp)
-                if (!compact) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(
-                            tile.utilisation?.let { "${(it * 100).toInt()}% of limit used" } ?: "Limit unknown",
-                            color = brand.onCard.copy(alpha = 0.75f),
-                            fontSize = 11.sp,
-                        )
-                        tile.limitMinor?.let {
-                            Text("Limit ${Money.format(it, currency)}", color = brand.onCard.copy(alpha = 0.75f), fontSize = 11.sp)
-                        }
-                    }
-                }
+            if (!tile.paidInFull && (tile.minDueMinor ?: 0L) > 0) {
+                Text("Minimum due ${Money.whole(tile.minDueMinor!!, currency)}", color = LL2.TextMuted, fontSize = 12.sp)
             }
         }
     }
 }
 
-private fun dueText(tile: CreditCardTile): String = when {
-    tile.paidInFull -> "Paid in full"
-    tile.dueDate != null -> "Due ${Dates.day(tile.dueDate)}"
-    else -> "No statement yet"
-}
+/** Share of the limit from which the gauge turns amber. */
+private const val HIGH_USE = 0.8f
 
 @Composable
-private fun LimitBar(utilisation: Float?, height: androidx.compose.ui.unit.Dp) {
-    Box(
-        Modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.25f)),
-    ) {
-        Box(
-            Modifier
-                .fillMaxWidth(utilisation ?: 0f)
-                .height(height)
-                .clip(RoundedCornerShape(50))
-                .background(Color.White),
-        )
+private fun CardFigure(label: String, value: String, color: Color, modifier: Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(label, color = LL2.TextMuted, fontSize = 12.sp, maxLines = 1)
+        Text(value, color = color, fontFamily = JakartaSans, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, maxLines = 1)
+    }
+}
+
+/** A card's payment state as one line ([text]) or as a labelled figure ([heading] + [value]). */
+internal data class DueLabel(val text: String, val heading: String, val value: String, val color: Color)
+
+/** Amber while a payment is coming, red once it is late, green when the bill is paid. */
+internal fun dueLabel(tile: CreditCardTile, now: Long = System.currentTimeMillis()): DueLabel {
+    val due = tile.dueDate
+    return when {
+        tile.paidInFull -> DueLabel("Paid ✓", "Last bill", "Paid ✓", LL2.Credit)
+        due == null -> DueLabel("No statement yet", "Due", "–", LL2.TextMuted)
+        tile.outstandingMinor > 0 && due < now - 86_400_000L ->
+            DueLabel("Was due ${Dates.day(due)}", "Was due", Dates.day(due), LL2.Debit)
+        else -> DueLabel("Due ${Dates.day(due)}", "Due", Dates.day(due), LL2.Warning)
     }
 }

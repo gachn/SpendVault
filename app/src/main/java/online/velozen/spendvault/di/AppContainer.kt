@@ -292,7 +292,7 @@ class AppContainer(context: Context) {
     suspend fun seed() {
         patternRepository.seedIfEmpty()
         categoryRepository.seedIfEmpty()
-        categoryRepository.ensureCardPaymentCategory()
+        categoryRepository.syncBuiltins()
         promotionalChecker.loadExclusions()
         refreshPrimaryCurrency()
     }

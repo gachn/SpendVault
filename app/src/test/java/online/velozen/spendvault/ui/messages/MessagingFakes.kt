@@ -2,6 +2,7 @@ package online.velozen.spendvault.ui.messages
 
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import online.velozen.spendvault.data.db.ConversationEntity
 import online.velozen.spendvault.data.db.ConversationWithTxn
@@ -9,9 +10,11 @@ import online.velozen.spendvault.data.db.MessageDirection
 import online.velozen.spendvault.data.db.MessageEntity
 import online.velozen.spendvault.data.db.MessageStatus
 import online.velozen.spendvault.data.db.MessageWithTxn
+import online.velozen.spendvault.data.db.OfferMessage
 import online.velozen.spendvault.messaging.ContactInfo
 import online.velozen.spendvault.messaging.ContactsGateway
 import online.velozen.spendvault.messaging.ConversationStore
+import online.velozen.spendvault.messaging.MessageCategory
 import online.velozen.spendvault.messaging.SimInfo
 import online.velozen.spendvault.messaging.SmsGateway
 import online.velozen.spendvault.messaging.SmsSegments
@@ -81,6 +84,15 @@ class FakeStore : ConversationStore {
 
     override fun observeThread(threadId: Long): Flow<List<MessageWithTxn>> =
         messages.map { list -> list.filter { it.threadId == threadId }.sortedBy { it.timestamp }.map { MessageWithTxn(it, null, null, null) } }
+
+    /** Same filter and order as the DAO's OFFER_MESSAGES_SQL. */
+    override fun observeOffers(limit: Int): Flow<List<OfferMessage>> = combine(messages, conversations) { msgs, convs ->
+        val threads = convs.filter { !it.isArchived && !it.isBlocked && it.category != MessageCategory.SPAM }.associateBy { it.threadId }
+        msgs.filter { it.category == MessageCategory.OFFERS && it.direction == MessageDirection.IN && it.threadId in threads }
+            .sortedWith(compareByDescending<MessageEntity> { it.timestamp }.thenByDescending { it.id })
+            .take(limit)
+            .map { OfferMessage(it, threads.getValue(it.threadId)) }
+    }
 
     private fun update(threadId: Long, f: (ConversationEntity) -> ConversationEntity) {
         conversations.value = conversations.value.map { if (it.threadId == threadId) f(it) else it }

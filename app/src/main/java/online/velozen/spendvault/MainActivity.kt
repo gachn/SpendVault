@@ -33,6 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.core.view.WindowCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import com.google.firebase.FirebaseApp
@@ -57,6 +58,18 @@ class MainActivity : FragmentActivity() {
 
     private val settingsStore by lazy { (application as SpendVaultApp).container.settingsStore }
 
+    /** Theme on screen, or null before the first frame. */
+    private var shownDark: Boolean? = null
+
+    /** Dark bar icons on the light theme, light ones on the dark theme. */
+    private fun applyBarIcons() {
+        val dark = shownDark ?: return
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = !dark
+            isAppearanceLightNavigationBars = !dark
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         val splash = installSplashScreen()
         super.onCreate(savedInstanceState)
@@ -64,7 +77,11 @@ class MainActivity : FragmentActivity() {
         // iconView is null when the system hands over a splash without an icon (e.g. warm start),
         // so the icon animation is best effort and the fade always runs.
         splash.setOnExitAnimationListener { provider ->
-            provider.view.animate().alpha(0f).setDuration(260L).withEndAction { provider.remove() }.start()
+            provider.view.animate().alpha(0f).setDuration(260L).withEndAction {
+                provider.remove()
+                // remove() resets the bar icons to the XML theme's (white); put the app theme's back.
+                applyBarIcons()
+            }.start()
             runCatching { provider.iconView }.getOrNull()?.let { icon ->
                 icon.animate().scaleX(1.12f).scaleY(1.12f).translationY(-icon.height * 0.08f).setDuration(260L).start()
             }
@@ -103,6 +120,10 @@ class MainActivity : FragmentActivity() {
                 ThemeMode.LIGHT -> false
                 ThemeMode.DARK -> true
             }
+            androidx.compose.runtime.SideEffect {
+                shownDark = darkTheme
+                applyBarIcons()
+            }
             val messagingLaunch by pendingMessaging.collectAsStateWithLifecycle()
             val isLocked by locked.collectAsStateWithLifecycle()
             SpendVaultTheme(darkTheme = darkTheme, dynamicColor = appearance.dynamicColor) {
@@ -131,6 +152,7 @@ class MainActivity : FragmentActivity() {
      */
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) applyBarIcons()
         if (hasFocus && locked.value && !authInProgress) promptUnlock()
     }
 

@@ -79,7 +79,7 @@ internal fun OtpSettingsScreen(
     val settings by vm.settings.collectAsStateWithLifecycle()
     val apps by vm.apps.collectAsStateWithLifecycle()
     val accessGranted = rememberNotificationAccess()
-    val lockAvailable = remember { canUseVaultLock(context) }
+    val lockAvailable = remember { canUseOtpLock(context) }
     var showAllApps by remember { mutableStateOf(false) }
 
     LaunchedEffect(settings.readAppNotifications) {
@@ -137,11 +137,11 @@ internal fun OtpSettingsScreen(
             }
 
             Group("Privacy") {
-                ToggleRow("Block screenshots in OTP Vault", null, settings.blockScreenshots) { on ->
+                ToggleRow("Block screenshots of OTPs", "While codes are on screen in Messages › OTP", settings.blockScreenshots) { on ->
                     vm.updateSettings { it.copy(blockScreenshots = on) }
                 }
                 ToggleRow(
-                    "Require biometric to open vault",
+                    "Require biometric to see OTPs",
                     if (lockAvailable) "Separate from the app lock" else "Set up a screen lock to use this",
                     settings.requireBiometric && lockAvailable,
                     enabled = lockAvailable,

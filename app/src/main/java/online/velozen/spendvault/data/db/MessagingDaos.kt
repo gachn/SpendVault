@@ -98,6 +98,11 @@ interface MessageDao {
     @Query("SELECT COUNT(*) FROM messages")
     suspend fun count(): Int
 
+    /** Newest promotional messages with their threads (Offers feed); see [OFFER_MESSAGES_SQL]. */
+    @androidx.room.Transaction
+    @Query(OFFER_MESSAGES_SQL)
+    fun observeOffers(limit: Int): Flow<List<OfferMessage>>
+
     // ---- P0-b messaging UI ----
 
     /** Messages of a thread joined with the transaction they were parsed into (if any). */
@@ -167,7 +172,7 @@ data class MessageWithTxn(
     val txnCounterparty: String? = null,
 )
 
-/** A conversation plus the transaction linked to its newest message (inbox amount chip, TXN-3). */
+/** A conversation plus the transaction or OTP linked to its newest message (inbox chips, TXN-3, OTP-6). */
 data class ConversationWithTxn(
     @androidx.room.Embedded val conversation: ConversationEntity,
     val txnAmountMinor: Long?,
@@ -175,6 +180,10 @@ data class ConversationWithTxn(
     val txnCurrency: String?,
     /** Id of that transaction (inbox chip opens Transaction Detail). */
     val txnId: Long? = null,
+    /** OTP the newest message was saved as; set even when the user has deleted that OTP. */
+    val otpId: Long? = null,
+    /** Its code; null when there is no OTP or the user deleted it. */
+    val otpCode: String? = null,
 )
 
 @Dao
@@ -239,12 +248,14 @@ interface ConversationDao {
 
     // ---- P0-b messaging UI ----
 
-    /** Every conversation (inbox, archived, blocked) with the newest message's transaction. */
+    /** Every conversation (inbox, archived, blocked) with the newest message's transaction and OTP. */
     @Query(
         "SELECT c.*, t.amountMinor AS txnAmountMinor, t.direction AS txnDirection, t.currency AS txnCurrency, " +
-            "t.id AS txnId " +
-            "FROM conversations c LEFT JOIN transactions t ON t.id = (SELECT m.transactionId FROM messages m " +
-            "WHERE m.threadId = c.threadId ORDER BY m.timestamp DESC, m.id DESC LIMIT 1) " +
+            "t.id AS txnId, m.otpId AS otpId, o.code AS otpCode " +
+            "FROM conversations c LEFT JOIN messages m ON m.id = (SELECT n.id FROM messages n " +
+            "WHERE n.threadId = c.threadId ORDER BY n.timestamp DESC, n.id DESC LIMIT 1) " +
+            "LEFT JOIN transactions t ON t.id = m.transactionId " +
+            "LEFT JOIN otps o ON o.id = m.otpId AND o.deletedAt IS NULL " +
             "ORDER BY c.isPinned DESC, c.lastMessageAt DESC",
     )
     fun observeAllWithTxn(): Flow<List<ConversationWithTxn>>
@@ -281,3 +292,17 @@ interface ConversationDao {
     @Query("DELETE FROM conversations WHERE threadId = :threadId")
     suspend fun delete(threadId: Long)
 }
+
+/** Offer messages of threads the inbox shows: archived, blocked and spam threads are left out. */
+internal const val OFFER_MESSAGES_SQL =
+    "SELECT m.* FROM messages m JOIN conversations c ON c.threadId = m.threadId " +
+        "WHERE m.category = 'OFFERS' AND m.direction = 'IN' AND c.isArchived = 0 AND c.isBlocked = 0 " +
+        "AND (c.category IS NULL OR c.category != 'SPAM') " +
+        "ORDER BY m.timestamp DESC, m.id DESC LIMIT :limit"
+
+/** One promotional message plus its thread (Offers feed card and its long-press actions). */
+data class OfferMessage(
+    @androidx.room.Embedded val message: MessageEntity,
+    @androidx.room.Relation(parentColumn = "threadId", entityColumn = "threadId")
+    val conversation: ConversationEntity,
+)

@@ -98,7 +98,7 @@ fun MerchantDetailScreen(
                         SummaryStat(
                             label = "Total spent",
                             value = Money.format(totalSpentMinor, primaryCurrency),
-                            accent = SpendVaultTheme.colors.debit,
+                            accent = MaterialTheme.colorScheme.onSurface,
                         )
                         SummaryStat(
                             label = "Transactions",

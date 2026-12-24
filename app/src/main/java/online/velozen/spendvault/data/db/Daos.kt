@@ -41,6 +41,9 @@ interface RawSmsDao {
     @Query("SELECT * FROM raw_sms WHERE status = :status ORDER BY receivedAt DESC")
     suspend fun listByStatus(status: String): List<RawSmsEntity>
 
+    @Query("SELECT body FROM raw_sms WHERE status = 'IGNORED' AND receivedAt >= :from")
+    suspend fun ignoredBodiesSince(from: Long): List<String>
+
     /**
      * Live count of rows in [status] — used to show a "pending" indicator (e.g. PENDING_AI SMS
      * queued for the debounced Premium batch call) before/between [online.velozen.spendvault.work.AiSmsBatchWorker]
@@ -659,6 +662,13 @@ interface CategoryDao {
     @Query("DELETE FROM category_rules WHERE matcher = :matcher AND source = 'USER'")
     suspend fun deleteUserRule(matcher: String)
 
+    /** Drops the shipped or AI-suggested rule for [matcher] so the user's own can take its place. */
+    @Query("DELETE FROM category_rules WHERE matcher = :matcher AND source != 'USER'")
+    suspend fun deleteAutoRule(matcher: String)
+
+    @Query("DELETE FROM category_rules WHERE source = 'BUILTIN'")
+    suspend fun deleteBuiltinRules()
+
     @Query("SELECT * FROM categories ORDER BY id")
     fun observeCategories(): Flow<List<CategoryEntity>>
 
@@ -700,6 +710,9 @@ interface CardBillDao {
 
     @Query("UPDATE card_bills SET statementCycleDay = :day WHERE cardKey = :cardKey")
     suspend fun setStatementCycleDay(cardKey: String, day: Int)
+
+    @Query("DELETE FROM card_bills WHERE cardKey = :cardKey")
+    suspend fun delete(cardKey: String)
 
     @Query("DELETE FROM card_bills")
     suspend fun clear()

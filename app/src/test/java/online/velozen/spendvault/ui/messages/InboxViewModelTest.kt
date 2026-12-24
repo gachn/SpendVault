@@ -8,6 +8,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import online.velozen.spendvault.data.db.ConversationWithTxn
 import online.velozen.spendvault.messaging.MessageCategory
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -164,6 +165,25 @@ class InboxViewModelTest {
         runCurrent()
         assertTrue(store.calls.isEmpty())
         assertTrue(vm.state.value.rows.any { it.threadId == 1L })
+    }
+
+    @Test fun otpCode_highlightedInEveryTab() = runTest(dispatcher) {
+        store.conversations.value = listOf(
+            conv(1, address = "VM-HDFCBK", category = MessageCategory.OTP).copy(snippet = "482913 is your OTP for login."),
+            conv(2, category = MessageCategory.PERSONAL).copy(snippet = "482913 is your OTP for login."),
+        )
+        val vm = InboxViewModel(store, otpDispatcher = dispatcher)
+        runCurrent()
+        assertEquals(mapOf(1L to "482913", 2L to null), vm.state.value.rows.associate { it.threadId to it.otpCode })
+        vm.selectTab(InboxTab.OTP)
+        runCurrent()
+        assertEquals("482913", vm.state.value.rows.single().otpCode)
+    }
+
+    @Test fun toRow_takesTheJoinedCode() {
+        val c = ConversationWithTxn(conv(1), null, null, null, otpId = 5, otpCode = "482913")
+        assertEquals("482913", InboxFilter.toRow(c).otpCode)
+        assertNull(InboxFilter.toRow(c.copy(otpCode = null)).otpCode)
     }
 
     @Test fun secondDelete_commitsFirstImmediately() = runTest(dispatcher) {

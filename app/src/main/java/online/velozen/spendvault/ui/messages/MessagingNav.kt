@@ -15,23 +15,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
-import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavType
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import online.velozen.spendvault.di.AppContainer
-import online.velozen.spendvault.ui.otp.OtpVaultRoute
+import online.velozen.spendvault.ui.nav.Dest
+import online.velozen.spendvault.ui.otp.OtpInboxHost
+import online.velozen.spendvault.ui.otp.OtpSettingsRoute
 import online.velozen.spendvault.ui.txn.TransactionDetailRoute
 
 /** Routes of the messaging screens (SPEC §6 screens 4–10). */
 object MessagingRoutes {
     const val INBOX = "messages"
-    const val OTPS = "otps"
-    /** OTP settings opened from Settings (SPEC §5.8): the vault route started on its settings page. */
+    /** OTP settings opened from Settings (SPEC §5.8). */
     const val OTP_SETTINGS = "msg/otp-settings"
     const val THREAD = "msg/thread/{threadId}?focus={focus}"
     /** Transaction Detail (SPEC FIN-3); finance screens can navigate here too via [transaction]. */
@@ -49,22 +50,23 @@ object MessagingRoutes {
 
     /** Routes that draw their own LL2 top bar instead of the finance top bar. */
     fun isMessaging(route: String?): Boolean =
-        route != null && (route == INBOX || route == OTPS || route.startsWith("msg/"))
+        route != null && (route == INBOX || route.startsWith("msg/"))
 }
 
 /**
  * Opens a notification tap or an `sms:` intent once the graph exists. [onOpenOtp] receives the OTP
- * id after the OTPs tab is selected; the vault opens that OTP's detail sheet.
+ * id; the inbox selects its OTP tab and opens that OTP's detail sheet.
  */
 fun NavController.openMessagingLaunch(launch: MessagingLaunch, onOpenOtp: (Long) -> Unit = {}) {
     when (launch) {
         is MessagingLaunch.OpenThread -> navigate(MessagingRoutes.thread(launch.threadId)) { launchSingleTop = true }
         is MessagingLaunch.OpenOtp -> {
             onOpenOtp(launch.otpId)
-            navigate(MessagingRoutes.OTPS) {
-                popUpTo(graph.findStartDestination().id) { saveState = true }
-                launchSingleTop = true
-                restoreState = true
+            if (keepsScreenOnOtpTap(currentDestination?.route)) {
+                navigate(MessagingRoutes.INBOX) { launchSingleTop = true }
+            } else {
+                // The inbox is the start destination, so it is always below the tabs.
+                popBackStack(MessagingRoutes.INBOX, inclusive = false)
             }
         }
         is MessagingLaunch.OpenTransaction ->
@@ -72,6 +74,12 @@ fun NavController.openMessagingLaunch(launch: MessagingLaunch, onOpenOtp: (Long)
         is MessagingLaunch.Compose -> navigate(MessagingRoutes.compose(launch.addresses, launch.body)) { launchSingleTop = true }
     }
 }
+
+/**
+ * Whether the screen at [route] stays in the back stack when an OTP notification opens the inbox.
+ * Tabs do not; any other screen may hold unsaved text (a draft, a manual entry), so Back returns to it.
+ */
+internal fun keepsScreenOnOtpTap(route: String?): Boolean = route != null && Dest.entries.none { it.route == route }
 
 fun NavGraphBuilder.messagingGraph(
     nav: NavController,
@@ -90,35 +98,33 @@ fun NavGraphBuilder.messagingGraph(
         LaunchedEffect(lifecycle) {
             lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { isDefault = container.smsRoleManager.isRoleHeld() }
         }
-        InboxScreen(
-            vm = vm,
-            isDefaultSmsApp = isDefault,
-            onOpenThread = { nav.navigate(MessagingRoutes.thread(it)) },
-            onCompose = { nav.navigate(MessagingRoutes.compose()) },
-            onSearch = { nav.navigate(MessagingRoutes.SEARCH) },
-            onArchived = { nav.navigate(MessagingRoutes.ARCHIVED) },
-            onSpamBlocked = { nav.navigate(MessagingRoutes.SPAM) },
-            onSettings = onOpenSettings,
-            onMakeDefault = { container.smsRoleManager.createRequestRoleIntent()?.let(roleLauncher::launch) },
-            onOpenTransaction = { nav.navigate(MessagingRoutes.transaction(it)) { launchSingleTop = true } },
-        )
-    }
-    composable(MessagingRoutes.OTPS) {
-        Box(Modifier.fillMaxSize().statusBarsPadding()) {
-            OtpVaultRoute(
-                initialOtpId = pendingOtpId(),
-                onInitialOtpConsumed = onPendingOtpConsumed,
-                onOpenConversation = { threadId -> nav.navigate(MessagingRoutes.thread(threadId)) },
-                onOpenAppSettings = onOpenSettings,
+        val inbox by vm.state.collectAsStateWithLifecycle()
+        OtpInboxHost(
+            container = container,
+            otpTabSelected = inbox.selectedTab == InboxTab.OTP,
+            openOtpId = pendingOtpId(),
+            onOpenOtpConsumed = { vm.selectTab(InboxTab.OTP); onPendingOtpConsumed() },
+            onOpenConversation = { nav.navigate(MessagingRoutes.thread(it)) },
+        ) { activeOtps ->
+            InboxScreen(
+                vm = vm,
+                isDefaultSmsApp = isDefault,
+                onOpenThread = { nav.navigate(MessagingRoutes.thread(it)) },
+                onCompose = { nav.navigate(MessagingRoutes.compose()) },
+                onSearch = { nav.navigate(MessagingRoutes.SEARCH) },
+                onArchived = { nav.navigate(MessagingRoutes.ARCHIVED) },
+                onSpamBlocked = { nav.navigate(MessagingRoutes.SPAM) },
+                onSettings = onOpenSettings,
+                onMakeDefault = { container.smsRoleManager.createRequestRoleIntent()?.let(roleLauncher::launch) },
+                onOpenTransaction = { nav.navigate(MessagingRoutes.transaction(it)) { launchSingleTop = true } },
+                activeOtps = activeOtps,
+                onOpenMessage = { threadId, messageId -> nav.navigate(MessagingRoutes.thread(threadId, messageId)) },
             )
         }
     }
     composable(MessagingRoutes.OTP_SETTINGS) {
         Box(Modifier.fillMaxSize().statusBarsPadding()) {
-            OtpVaultRoute(
-                startInSettings = true,
-                onExit = { nav.popBackStack() },
-            )
+            OtpSettingsRoute(onExit = { nav.popBackStack() })
         }
     }
     composable(

@@ -69,6 +69,7 @@ import online.velozen.spendvault.ui.components.SubScreenHeader
 import online.velozen.spendvault.ui.components.SummaryStat
 import online.velozen.spendvault.ui.components.TransactionRow
 import online.velozen.spendvault.ui.theme.BankBranding
+import online.velozen.spendvault.ui.theme.JakartaSans
 import online.velozen.spendvault.ui.theme.LL2
 import online.velozen.spendvault.ui.theme.SpendVaultTheme
 import online.velozen.spendvault.ui.util.Dates
@@ -135,7 +136,7 @@ private fun AccountsList(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Debit by month", style = MaterialTheme.typography.titleMedium)
+                Text("Activity in", style = MaterialTheme.typography.titleMedium)
                 MonthDropdown(state.selectedMonth, state.months, vm::setMonth)
             }
             if (state.cards.isNotEmpty()) CreditCardsLinkRow(state.cards, onOpenCreditCards)
@@ -157,18 +158,8 @@ private fun AccountsList(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Debit by month", style = MaterialTheme.typography.titleMedium)
+                Text("Activity in", style = MaterialTheme.typography.titleMedium)
                 MonthDropdown(state.selectedMonth, state.months, vm::setMonth)
-            }
-        }
-        if (hiddenCount > 0) {
-            item {
-                TextButton(
-                    onClick = { showEmpty = !showEmpty },
-                    modifier = Modifier.padding(horizontal = 12.dp),
-                ) {
-                    Text(if (showEmpty) "Hide $hiddenCount inactive" else "Show $hiddenCount inactive")
-                }
             }
         }
         item {
@@ -194,6 +185,16 @@ private fun AccountsList(
                         onClick = { onOpenAccount(acct.accountKey) },
                         onRename = { vm.setAccountName(acct.accountKey, it) },
                     )
+                }
+            }
+        }
+        if (hiddenCount > 0) {
+            item {
+                TextButton(
+                    onClick = { showEmpty = !showEmpty },
+                    modifier = Modifier.padding(horizontal = 12.dp),
+                ) {
+                    Text(if (showEmpty) "Hide $hiddenCount inactive" else "Show $hiddenCount inactive")
                 }
             }
         }
@@ -267,41 +268,23 @@ private fun NetLiquidBalanceCard(
     val hasOutstanding = cards.any { it.billTotalDueMinor != null }
     if (!hasCash && !hasOutstanding) return
 
-    GlassCard(modifier = modifier) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(modifier.padding(horizontal = 4.dp)) {
+        Text(if (hasOutstanding) "Balance after card dues" else "Total balance", color = LL2.TextMuted, fontSize = 14.sp)
+        Text(
+            Money.whole(netMinor, primaryCurrency),
+            fontFamily = JakartaSans,
+            fontWeight = FontWeight.Bold,
+            fontSize = 40.sp,
+            letterSpacing = (-1).sp,
+            color = LL2.Text,
+            maxLines = 1,
+        )
+        if (hasOutstanding) {
             Text(
-                "NET LIQUID BALANCE",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                letterSpacing = 1.5.sp,
+                "${Money.whole(cashMinor, primaryCurrency)} in banks · ${Money.whole(outstandingMinor, primaryCurrency)} owed",
+                color = LL2.TextMuted,
+                fontSize = 13.sp,
             )
-            Text(
-                Money.format(netMinor, primaryCurrency),
-                style = MaterialTheme.typography.displaySmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary,
-            )
-            Row(
-                Modifier.fillMaxWidth().padding(top = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                if (hasCash) {
-                    SummaryStat(
-                        label = "Total cash",
-                        value = Money.format(cashMinor, primaryCurrency),
-                        accent = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-                if (hasOutstanding) {
-                    SummaryStat(
-                        label = "Outstanding",
-                        value = Money.format(outstandingMinor, primaryCurrency),
-                        accent = SpendVaultTheme.colors.debit,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-            }
         }
     }
 }
@@ -368,9 +351,8 @@ private fun BankAccountRow(
 
     Surface(
         modifier = modifier.clickable(onClick = onClick),
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, brand.primary.copy(alpha = 0.25f)),
+        shape = LL2.RadiusCard,
+        color = LL2.Surface1,
     ) {
         Column(Modifier.padding(12.dp)) {
             // ── Top row: avatar + name + edit ──────────────────────────────
@@ -379,7 +361,7 @@ private fun BankAccountRow(
                     modifier = Modifier
                         .size(42.dp)
                         .clip(RoundedCornerShape(10.dp))
-                        .background(Brush.linearGradient(listOf(brand.primary, brand.secondary))),
+                        .background(brand.primary),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
@@ -430,22 +412,21 @@ private fun BankAccountRow(
             ) {
                 Column {
                     Text(
-                        acct.effectiveBalanceMinor?.let { Money.format(it, primaryCurrency) }
-                            ?: ("-" + Money.format(acct.totalDebitMinor, primaryCurrency)),
+                        Money.whole(acct.effectiveBalanceMinor ?: acct.totalDebitMinor, primaryCurrency),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
-                        if (acct.effectiveBalanceMinor != null) "Balance" else "Debit",
+                        if (acct.effectiveBalanceMinor != null) "Balance" else "Spent this month",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 Text(
-                    "${acct.txnCount} txns",
+                    "${acct.txnCount} transaction${if (acct.txnCount == 1) "" else "s"}",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
@@ -453,277 +434,30 @@ private fun BankAccountRow(
 }
 
 // ---------------------------------------------------------------------------
-// Credit card row — full bank-branded card visual
-// ---------------------------------------------------------------------------
-
-@Composable
-internal fun CreditCardRow(
-    acct: AccountSummary,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit,
-    onRename: (String?) -> Unit,
-) {
-    val brand = BankBranding.forAccount(acct.accountKey, acct.topSender)
-    val outstanding = acct.outstandingMinor
-    val displayName = acct.customName ?: acct.detectedBankName ?: acct.accountKey
-    val primaryCurrency = LocalPrimaryCurrency.current
-    var showRename by remember { mutableStateOf(false) }
-
-    if (showRename) {
-        RenameDialog(
-            current = acct.customName ?: "",
-            placeholder = acct.detectedBankName ?: acct.accountKey,
-            onDismiss = { showRename = false },
-            onConfirm = { onRename(it); showRename = false },
-        )
-    }
-
-    Box(
-        modifier = modifier
-            .clip(RoundedCornerShape(20.dp))
-            .clickable(onClick = onClick)
-            .background(
-                Brush.linearGradient(
-                    colors = listOf(
-                        brand.primary,
-                        brand.secondary.copy(alpha = 0.85f),
-                        brand.primary.copy(alpha = 0.9f),
-                    ),
-                    start = Offset(0f, 0f),
-                    end = Offset(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY),
-                )
-            ),
-    ) {
-        // Decorative translucent circles for card texture
-        Box(
-            Modifier
-                .size(140.dp)
-                .offset(x = (-30).dp, y = (-40).dp)
-                .clip(CircleShape)
-                .background(Color.White.copy(alpha = 0.06f))
-        )
-        Box(
-            Modifier
-                .size(100.dp)
-                .align(Alignment.BottomEnd)
-                .offset(x = 30.dp, y = 30.dp)
-                .clip(CircleShape)
-                .background(Color.White.copy(alpha = 0.05f))
-        )
-
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            // Top row: bank name + edit + card icon
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        displayName.uppercase(),
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = brand.onCard,
-                        letterSpacing = 1.2.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        "CREDIT",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = brand.onCard.copy(alpha = 0.7f),
-                        letterSpacing = 0.8.sp,
-                    )
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    androidx.compose.material3.IconButton(
-                        onClick = { showRename = true },
-                        modifier = Modifier.size(32.dp),
-                    ) {
-                        Icon(
-                            Icons.Filled.Edit,
-                            contentDescription = "Rename",
-                            tint = brand.onCard.copy(alpha = 0.6f),
-                            modifier = Modifier.size(14.dp),
-                        )
-                    }
-                    Icon(
-                        Icons.Filled.CreditCard,
-                        contentDescription = null,
-                        tint = brand.onCard.copy(alpha = 0.6f),
-                        modifier = Modifier.size(28.dp),
-                    )
-                }
-            }
-
-            // Outstanding amount (hero number) — estimated when no statement SMS was parsed
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    outstanding?.let { Money.format(it, primaryCurrency) }
-                        ?: ("-" + Money.format(acct.totalDebitMinor, primaryCurrency)),
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = brand.onCard,
-                )
-                if (acct.isEstimatedBill) {
-                    Surface(
-                        shape = RoundedCornerShape(4.dp),
-                        color = brand.onCard.copy(alpha = 0.2f),
-                    ) {
-                        Text(
-                            "EST",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = brand.onCard.copy(alpha = 0.85f),
-                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
-                            letterSpacing = 0.5.sp,
-                        )
-                    }
-                }
-            }
-
-            // Card number formatted like a physical card
-            Text(
-                run {
-                    val digits = acct.accountKey.filter { it.isDigit() }.takeLast(4)
-                    if (digits.isNotEmpty()) "•••• •••• •••• $digits" else acct.accountKey
-                },
-                style = MaterialTheme.typography.bodySmall,
-                fontFamily = FontFamily.Monospace,
-                color = brand.onCard.copy(alpha = 0.6f),
-                letterSpacing = 1.5.sp,
-            )
-
-            // Bottom row: label + due date + txn count
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Bottom,
-            ) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        when {
-                            outstanding == null -> "DEBIT"
-                            acct.isEstimatedBill -> "EST. OUTSTANDING"
-                            else -> "OUTSTANDING"
-                        },
-                        style = MaterialTheme.typography.labelSmall,
-                        color = brand.onCard.copy(alpha = 0.6f),
-                        letterSpacing = 0.8.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    // Always render this line (empty when no min due) so all cards have same height
-                    Text(
-                        acct.billMinDueMinor?.let { "Min: ${Money.format(it, primaryCurrency)}" } ?: "",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = brand.onCard.copy(alpha = 0.75f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                Spacer(Modifier.width(8.dp))
-                Column(
-                    horizontalAlignment = Alignment.End,
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    acct.billDueDate?.let {
-                        Text(
-                            "DUE ${Dates.date(it).uppercase()}",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = brand.onCard.copy(alpha = 0.85f),
-                            letterSpacing = 0.5.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    Text(
-                        "${acct.txnCount} txns",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = brand.onCard.copy(alpha = 0.55f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-        }
-    }
-}
-
-// ---------------------------------------------------------------------------
-// Smart Insight — gradient-border AI module (mock: Smart Suggestion)
+// Smart insight
 // ---------------------------------------------------------------------------
 
 internal data class Insight(val text: String)
 
-internal fun smartInsight(cards: List<AccountSummary>, primaryCurrency: String): Insight? {
-    val due = cards.filter { it.billTotalDueMinor != null && it.billDueDate != null }
-        .maxByOrNull { it.billTotalDueMinor!! } ?: return null
+internal fun smartInsight(cards: List<AccountSummary>, primaryCurrency: String, now: Long = System.currentTimeMillis()): Insight? {
+    // Due dates are stored as the start of the day, and the bill can still be paid that day.
+    val due = cards.filter { (it.outstandingMinor ?: 0L) > 0 && (it.billDueDate ?: 0L) > now - 86_400_000L && !it.isStatementPaid }
+        .minWithOrNull(compareBy({ it.billDueDate }, { -it.outstandingMinor!! })) ?: return null
     return Insight(
-        "Pay off the ${due.accountKey} balance of " +
-            "${Money.format(due.billTotalDueMinor!!, primaryCurrency)} before " +
-            "${Dates.date(due.billDueDate!!)} to avoid interest charges.",
+        "Pay ${Money.whole(due.outstandingMinor!!, primaryCurrency)} on ${due.customName ?: due.detectedBankName ?: due.accountKey} " +
+            "by ${Dates.day(due.billDueDate!!)} to avoid interest.",
     )
 }
 
 @Composable
 internal fun SmartInsightModule(insight: Insight, modifier: Modifier = Modifier) {
-    Box(
-        modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(
-                Brush.horizontalGradient(
-                    listOf(
-                        MaterialTheme.colorScheme.primary,
-                        MaterialTheme.colorScheme.tertiary,
-                        MaterialTheme.colorScheme.primary,
-                    ),
-                ),
-            )
-            .padding(1.5.dp),
+    Row(
+        modifier.fillMaxWidth().clip(LL2.RadiusCard).background(LL2.Surface1).padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(14.5.dp))
-                .background(MaterialTheme.colorScheme.background)
-                .padding(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Surface(
-                shape = androidx.compose.foundation.shape.CircleShape,
-                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-                modifier = Modifier.size(40.dp),
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        Icons.Filled.AutoAwesome,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    "SMART SUGGESTION",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    letterSpacing = 1.5.sp,
-                )
-                Text(
-                    insight.text,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-            }
-        }
+        Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = LL2.Primary, modifier = Modifier.size(20.dp))
+        Text(insight.text, color = LL2.Text, fontSize = 14.sp)
     }
 }
 
@@ -777,8 +511,8 @@ internal fun AccountDetail(
 
     Column(Modifier.fillMaxSize()) {
         SubScreenHeader(
-            title = "${if (account.isCard) "💳" else "🏦"}  ${account.accountKey}",
-            subtitle = "${account.channel.ifBlank { if (account.isCard) "CARD" else "BANK" }} · $monthLabel",
+            title = account.customName ?: account.detectedBankName ?: account.accountKey,
+            subtitle = "${account.accountKey} · $monthLabel",
             onBack = onBack,
         )
         Column(Modifier.fillMaxWidth().weight(1f).padding(horizontal = 16.dp)) {
@@ -786,13 +520,13 @@ internal fun AccountDetail(
             // Payment reminder banner — shown when due within 7 days and not yet paid
             if (account.isCard && !account.isStatementPaid) {
                 val dueDate = account.billDueDate
-                val daysUntilDue = dueDate?.let { (it - System.currentTimeMillis()) / 86_400_000L }
+                val daysUntilDue = dueDate?.let { Dates.daysUntil(it) }
                 if (daysUntilDue != null && daysUntilDue in 0L..7L) {
                     Spacer(Modifier.height(4.dp))
                     PaymentReminderBanner(
                         daysUntilDue = daysUntilDue,
                         dueDate = dueDate,
-                        totalDue = account.billTotalDueMinor,
+                        totalDue = account.outstandingMinor,
                     )
                 }
             }
@@ -837,12 +571,12 @@ private fun AccountStats(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 SummaryStat(
                     label = when {
-                        acct.isStatementPaid -> "Total due (PAID ✓)"
+                        acct.isStatementPaid -> "Last bill (paid)"
                         acct.isEstimatedBill -> "Est. outstanding"
                         else -> "Total due"
                     },
                     value = Money.format(acct.billTotalDueMinor, primaryCurrency),
-                    accent = if (acct.isStatementPaid) SpendVaultTheme.colors.credit else SpendVaultTheme.colors.debit,
+                    accent = if (acct.isStatementPaid) SpendVaultTheme.colors.credit else MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.weight(1f),
                 )
                 SummaryStat(
@@ -862,8 +596,8 @@ private fun AccountStats(
                 )
                 SummaryStat(
                     label = "Cycle spend",
-                    value = "-" + Money.format(acct.cycleSpendMinor, primaryCurrency),
-                    accent = SpendVaultTheme.colors.debit,
+                    value = Money.format(acct.cycleSpendMinor, primaryCurrency),
+                    accent = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -871,15 +605,15 @@ private fun AccountStats(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 SummaryStat(
                     label = "Paid",
-                    value = Money.format(acct.paidTotalMinor, "INR"),
+                    value = Money.format(acct.paidTotalMinor, primaryCurrency),
                     accent = SpendVaultTheme.colors.credit,
                     modifier = Modifier.weight(1f),
                 )
                 SummaryStat(
                     label = "Outstanding",
-                    value = Money.format(acct.outstandingMinor ?: acct.billTotalDueMinor, "INR"),
+                    value = Money.format(acct.outstandingMinor ?: acct.billTotalDueMinor, primaryCurrency),
                     accent = if ((acct.outstandingMinor ?: 0L) == 0L)
-                        SpendVaultTheme.colors.credit else SpendVaultTheme.colors.debit,
+                        SpendVaultTheme.colors.credit else MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -887,7 +621,7 @@ private fun AccountStats(
             androidx.compose.material3.OutlinedButton(
                 onClick = onRecordPayment,
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text("💳 Record payment") }
+            ) { Text("Record payment") }
             Spacer(Modifier.height(8.dp))
             Row(
                 Modifier.fillMaxWidth(),
@@ -901,7 +635,7 @@ private fun AccountStats(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Text(
-                        acct.statementCycleDay?.let { "${it}th of each month" } ?: "Not detected",
+                        acct.statementCycleDay?.let { "${Dates.ordinal(it)} of each month" } ?: "Not detected",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                     )
@@ -929,9 +663,9 @@ private fun AccountStats(
                     )
                 }
                 SummaryStat(
-                    label = "Total debit",
-                    value = "-" + Money.format(acct.totalDebitMinor, primaryCurrency),
-                    accent = SpendVaultTheme.colors.debit,
+                    label = "Spent",
+                    value = Money.format(acct.totalDebitMinor, primaryCurrency),
+                    accent = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.weight(1f),
                 )
                 IconButton(onClick = onEditBalance) {
@@ -976,7 +710,11 @@ private fun PaymentReminderBanner(daysUntilDue: Long, dueDate: Long, totalDue: L
             Text("⚠️", style = MaterialTheme.typography.titleMedium)
             Column {
                 Text(
-                    if (daysUntilDue == 0L) "Payment due TODAY" else "Payment due in $daysUntilDue day${if (daysUntilDue == 1L) "" else "s"}",
+                    when (daysUntilDue) {
+                        0L -> "Payment due today"
+                        1L -> "Payment due tomorrow"
+                        else -> "Payment due in $daysUntilDue days"
+                    },
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onErrorContainer,
@@ -1159,7 +897,7 @@ private fun CreditCardsLinkRow(
             Text("Credit cards", color = LL2.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
             Text(
                 "${summary.count} card${if (summary.count == 1) "" else "s"} · " +
-                    Money.format(summary.totalOutstandingMinor, primaryCurrency) + " outstanding",
+                    Money.whole(summary.totalOutstandingMinor, primaryCurrency) + " to pay",
                 color = LL2.TextMuted,
                 fontSize = 12.sp,
             )

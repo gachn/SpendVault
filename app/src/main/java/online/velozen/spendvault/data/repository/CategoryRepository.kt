@@ -12,23 +12,29 @@ class CategoryRepository(private val dao: CategoryDao) {
     suspend fun seedIfEmpty() {
         if (dao.categoryCount() == 0) {
             dao.insertCategories(DefaultCategories.categories)
-            DefaultCategories.rules.forEach { (matcher, categoryId) ->
-                dao.insertRule(
-                    CategoryRuleEntity(matcher = matcher, categoryId = categoryId, source = "BUILTIN"),
-                )
-            }
+            insertBuiltinRules()
         }
     }
 
+    private suspend fun insertBuiltinRules() = DefaultCategories.rules.forEach { (matcher, categoryId) ->
+        dao.insertRule(CategoryRuleEntity(matcher = matcher, categoryId = categoryId, source = "BUILTIN"))
+    }
+
     /**
-     * Ensure the built-in "Card Payment" category row exists. Insert is IGNORE-on-conflict, so this
-     * is a no-op for fresh installs (already seeded) and back-fills the row for upgraded users whose
-     * DB was seeded before this category existed.
+     * Brings an upgraded install in line with the categories and rules this version ships. Inserts
+     * are IGNORE-on-conflict and only BUILTIN rules are replaced, so the user's own rules survive.
      */
-    suspend fun ensureCardPaymentCategory() {
+    suspend fun syncBuiltins() {
         dao.insertCategories(
-            DefaultCategories.categories.filter { it.id == DefaultCategories.CARD_PAYMENT_ID },
+            DefaultCategories.categories.filter { it.id >= DefaultCategories.CARD_PAYMENT_ID },
         )
+        val stored = dao.allRules()
+        val taken = stored.filter { it.source != "BUILTIN" }.map { it.matcher }.toSet()
+        val expected = DefaultCategories.rules.filter { it.first !in taken }.toSet()
+        if (stored.filter { it.source == "BUILTIN" }.map { it.matcher to it.categoryId }.toSet() != expected) {
+            dao.deleteBuiltinRules()
+            insertBuiltinRules()
+        }
     }
 
     suspend fun categorizer(): Categorizer =
@@ -37,6 +43,7 @@ class CategoryRepository(private val dao: CategoryDao) {
     suspend fun addUserRule(matcher: String, categoryId: Long) {
         val m = matcher.lowercase()
         dao.deleteUserRule(m) // replace any prior USER rule for this merchant so the latest pick wins
+        dao.deleteAutoRule(m) // the insert ignores conflicts, so a shipped rule would block the user's
         dao.insertRule(
             CategoryRuleEntity(matcher = m, categoryId = categoryId, source = "USER"),
         )

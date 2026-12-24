@@ -12,7 +12,7 @@ object MerchantExtractor {
     private val merchantField = Regex("(?i)\\bmerchant\\s*[:\\-]\\s*([A-Za-z0-9][A-Za-z0-9 &._/-]{1,39})")
     // Card-spend alerts (Axis/HDFC/etc.) print the merchant on its own line just above the
     // "Avl Limit"/"Avl Bal" line, with no "at/to" cue: e.g. "...\nSWIGGY IN\nAvl Limit: INR ...".
-    private val beforeAvlLine = Regex("(?im)\\n\\s*([A-Za-z0-9][A-Za-z0-9 &.*_/-]{1,39})\\s*\\n\\s*Avl\\s*(?:Limit|Bal)")
+    private val beforeAvlLine = Regex("(?im)\\n\\s*([A-Za-z0-9][A-Za-z0-9 &.*_/-]{1,39})\\s*\\n\\s*Avl\\s*(?:Limit|Lmt|Bal)")
     // ICICI UPI format: "ICICI Bank Acct XX debited for Rs X; MERCHANT credited. UPI:..."
     private val iciciParty = Regex("(?i);\\s*([A-Za-z][A-Za-z0-9 &._-]{1,38})\\s+(?:credited|received)\\b")
     private val info = Regex("(?i)\\binfo[:\\-/\\s]+([A-Za-z0-9][A-Za-z0-9 &._/-]{1,39})")

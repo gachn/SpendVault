@@ -4,7 +4,7 @@ import online.velozen.spendvault.parser.model.CardBill
 import online.velozen.spendvault.parser.model.CardPayment
 import java.time.LocalDate
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeFormatterBuilder
 import java.util.Locale
 
 /**
@@ -25,16 +25,20 @@ object CardBillParser {
     // Money "amount" word — handles "amount", "amt"/"amt." abbreviations, or omitted.
     private const val AMT_WORD = "(?:amount\\s*|amt\\.?\\s*)?"
 
-    private val totalDue = Regex("(?i)(?:tot|total)\\.?\\s*${AMT_WORD}due\\s*(?:is|:|-|of)?\\s*$AMT")
+    private val totalDue = Regex("(?i)(?:tot|total)\\.?\\s*${AMT_WORD}due\\s*(?:amt\\.?|amount)?\\s*(?:is|:|-|of)?\\s*$AMT")
     // Axis Bank omits "due" and writes "Total amt: INR Dr. X" — matched as a fallback.
     private val totalAmt = Regex("(?i)tot(?:al)?\\s*amt\\.?\\s*[:\\-]\\s*$AMT")
+    // "Card XX1234 of INR X has been generated", "Total of Rs X ... is due", "Total payment of Rs.X is due"
+    private val statementOf = Regex(
+        "(?i)\\bstatement\\b[^\\n]{0,80}?\\bof\\s+$AMT\\s+has\\s+been\\s+generated|\\btotal\\s+(?:payment\\s+)?of\\s+$AMT",
+    )
     private val outstanding = Regex(
         "(?i)(?:total\\s*)?(?:outstanding|o/s)(?:\\s*(?:balance|amount|amt\\.?))?\\s*(?:is|:|-|of)?\\s*$AMT",
     )
-    private val minDue = Regex("(?i)min(?:imum)?\\.?\\s*${AMT_WORD}due\\s*(?:is|:|-|of)?\\s*$AMT")
+    private val minDue = Regex("(?i)min(?:imum)?\\.?\\s*${AMT_WORD}due\\s*(?:amt\\.?|amount)?\\s*(?:is|:|-|of)?\\s*$AMT|\\bminimum\\s+of\\s+$AMT")
 
     private val dueDate = Regex(
-        "(?i)(?:due\\s*(?:date|by|on)|pay(?:able)?\\s*by)\\s*[:\\-]?\\s*(\\d{1,2}[ /\\-](?:\\d{1,2}|[A-Za-z]{3,9})[ /\\-]\\d{2,4})",
+        "(?i)(?:due\\s*(?:date|by|on)|pay(?:able)?\\s*by|\\bby(?=\\s*\\d{1,2}[ /-]))\\s*(?:is\\s*)?[:\\-]?\\s*(\\d{1,2}[ /\\-](?:\\d{1,2}|[A-Za-z]{3,9})[ /\\-]\\d{2,4})",
     )
 
     private val statementCue = Regex(
@@ -59,7 +63,7 @@ object CardBillParser {
         "dd-MM-yy", "d-M-yy", "dd/MM/yy", "d/M/yy",
         "dd MMM yyyy", "d MMM yyyy", "dd-MMM-yyyy", "d-MMM-yyyy",
         "dd MMM yy", "d MMM yy", "dd-MMM-yy", "d-MMM-yy",
-    ).map { DateTimeFormatter.ofPattern(it, Locale.ENGLISH) }
+    ).map { DateTimeFormatterBuilder().parseCaseInsensitive().appendPattern(it).toFormatter(Locale.ENGLISH) }
 
     /**
      * Parse a card-bill statement SMS. Falls back to [sender] as the cardKey when no card
@@ -71,6 +75,7 @@ object CardBillParser {
 
         val total = totalDue.find(body)?.let { money(it.groupValues[1]) }
             ?: totalAmt.find(body)?.let { money(it.groupValues[1]) }
+            ?: statementOf.find(body)?.let { money(it.amount()) }
             ?: outstanding.find(body)?.let { money(it.groupValues[1]) }
             ?: return null
 
@@ -81,7 +86,7 @@ object CardBillParser {
         return CardBill(
             cardKey = cardKey,
             totalDueMinor = total,
-            minDueMinor = minDue.find(body)?.let { money(it.groupValues[1]) },
+            minDueMinor = minDue.find(body)?.let { money(it.amount()) },
             currency = currencyOf(body),
             dueDate = dueDate.find(body)?.groupValues?.getOrNull(1)?.let { parseDate(it.trim()) },
             statementAt = receivedAt,
@@ -110,6 +115,9 @@ object CardBillParser {
             paidAt = receivedAt,
         )
     }
+
+    /** The amount captured by whichever alternative matched. */
+    private fun MatchResult.amount(): String = groupValues.drop(1).first { it.isNotEmpty() }
 
     private fun money(raw: String): Long {
         val value = raw.replace(",", "").toBigDecimalOrNull() ?: return 0L

@@ -32,7 +32,18 @@ object MerchantDictionary {
         "jubilant" to "Jubilant FoodWorks",
         "pvrcin" to "PVR",
         "nykaa" to "Nykaa",
+        "fsnecommerce" to "Nykaa",   // FSN E-Commerce Ventures = Nykaa parent company
         "zerodha" to "Zerodha",
+        "paytmmoney" to "Paytm Money",
+        "googlecloud" to "Google Cloud",
+        "googleclou" to "Google Cloud", // banks cut long names short
+        "googleplay" to "Google Play",
+        "playstore" to "Google Play",
+        "jiohotstar" to "JioHotstar",
+        "indmoneycredit" to "INDmoney Credit",
+        "blinkcomme" to "Blinkit",
+        "avenuesupe" to "DMart",
+        "asspl" to "Amazon",
         "urbanclap" to "Urban Company",
         "urbancompany" to "Urban Company",
     )
@@ -40,11 +51,16 @@ object MerchantDictionary {
     // Longest keys first so "swiggy" beats a shorter accidental substring.
     private val byLengthDesc = brands.entries.sortedByDescending { it.key.length }
 
+    fun isBrand(displayName: String): Boolean = displayName in brands.values
+
     fun lookup(key: String): String? {
         if (key.isBlank()) return null
         brands[key]?.let { return it }
         // Single-token VPAs like "swiggystores" → match the contained brand.
-        return byLengthDesc.firstOrNull { key.contains(it.key) }?.value
+        // Short brands only at the start: "cred" is not in "sacredheart", "ola" is not in "cola".
+        return byLengthDesc.firstOrNull { (brand, _) ->
+            if (brand.length <= 4) key.startsWith(brand) && key.length <= brand.length + 6 else key.contains(brand)
+        }?.value
     }
 }
 

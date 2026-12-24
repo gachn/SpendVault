@@ -136,7 +136,11 @@ data class CardBillEntity(
     val paidAt: Long? = null,
     /** Amount paid in minor units. */
     val paidAmountMinor: Long? = null,
-)
+) {
+    /** [paidAt] is also set by a part payment, which still leaves money due. */
+    val isFullyPaid: Boolean get() = paidAt != null && (paidAmountMinor == null || paidAmountMinor >= totalDueMinor)
+    val remainingMinor: Long get() = (totalDueMinor - (paidAmountMinor ?: 0L)).coerceAtLeast(0L)
+}
 
 /**
  * Latest balance snapshot per account/card from a standalone balance-notification SMS

@@ -116,12 +116,13 @@ baseCurrency: String,
             cardPaymentKey = cardKey,
             excludedFromExpense = true,
             categoryId = online.velozen.spendvault.data.DefaultCategories.CARD_PAYMENT_ID,
+            userVerified = true, // the user's choice outranks automatic linking
         ),
     )
 
     /** Undo card-payment tagging: clear the link, re-include in spend, drop the category. */
     suspend fun clearCardPayment(txn: TransactionEntity) = dao.update(
-        txn.copy(cardPaymentKey = null, excludedFromExpense = false, categoryId = null),
+        txn.copy(cardPaymentKey = null, excludedFromExpense = false, categoryId = null, userVerified = true),
     )
 
     /**

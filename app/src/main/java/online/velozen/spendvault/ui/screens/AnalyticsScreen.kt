@@ -1,14 +1,11 @@
 package online.velozen.spendvault.ui.screens
 
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -31,7 +28,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -39,8 +35,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import online.velozen.spendvault.data.db.TransactionEntity
-import online.velozen.spendvault.ui.components.DonutChart
-import online.velozen.spendvault.ui.components.GlassCard
+import online.velozen.spendvault.ui.components.ShareBar
 import online.velozen.spendvault.ui.components.GroupedBarChart
 import online.velozen.spendvault.ui.components.LocalPrimaryCurrency
 import online.velozen.spendvault.ui.components.MonthDropdown
@@ -91,18 +86,39 @@ fun AnalyticsScreen(
         }
 
         if (state.activeTab == AnalyticsTab.Spend) {
+            // ── Where it went ────────────────────────────────────────────────
+            item {
+                Surface(modifier = Modifier.fillMaxWidth(), shape = LL2.RadiusCard, color = LL2.Surface1) {
+                    Column(Modifier.padding(16.dp)) {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text("Where it went", fontFamily = JakartaSans, fontWeight = FontWeight.Bold, fontSize = 17.sp, color = LL2.Text)
+                            MonthDropdown(state.selectedMonth, state.monthOptions, vm::setMonth)
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        if (state.slices.isEmpty()) {
+                            Text("No spending recorded yet.", style = MaterialTheme.typography.bodyMedium, color = LL2.TextMuted)
+                        } else {
+                            SliceBars(state.slices, state.currency, onCategoryClick)
+                        }
+                    }
+                }
+            }
+
             // ── Cash Flow chart (Main chart card) ────────────────────────────
             item {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = LL2.RadiusCard,
                     color = LL2.Surface1,
-                    border = BorderStroke(1.dp, LL2.Outline),
                 ) {
                     Column(Modifier.padding(16.dp)) {
                         // Section label
                         Text(
-                            "Last 6 months",
+                            "Six months",
                             fontFamily = JakartaSans,
                             fontWeight = FontWeight.Bold,
                             fontSize = 17.sp,
@@ -110,15 +126,15 @@ fun AnalyticsScreen(
                         )
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            "Spent vs Received",
+                            "Spent and received",
                             style = MaterialTheme.typography.bodySmall,
                             color = LL2.TextMuted,
                         )
                         Spacer(Modifier.height(12.dp))
                         // Legend row
                         Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                            LegendDot(color = LL2.Debit, label = "Spent")
-                            LegendDot(color = LL2.Credit, label = "Received")
+                            LegendDot(color = LL2.Primary, label = "Spent")
+                            LegendDot(color = LL2.Bar, label = "Received")
                         }
                         Spacer(Modifier.height(16.dp))
                         // Grouped bar chart
@@ -126,8 +142,8 @@ fun AnalyticsScreen(
                             labels = state.months.map { it.label },
                             series1 = state.months.map { it.debitMinor.toFloat() },
                             series2 = state.months.map { it.creditMinor.toFloat() },
-                            color1 = LL2.Debit,
-                            color2 = LL2.Credit,
+                            color1 = LL2.Primary,
+                            color2 = LL2.Bar,
                             modifier = Modifier.fillMaxWidth(),
                             height = 180.dp,
                             series1Label = "Spent",
@@ -151,117 +167,6 @@ fun AnalyticsScreen(
                 }
             }
 
-            // ── Category Breakdown Card ──────────────────────────────────────
-            item {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = LL2.RadiusCard,
-                    color = LL2.Surface1,
-                    border = BorderStroke(1.dp, LL2.Outline),
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        // Section label
-                        Text(
-                            "Category breakdown",
-                            fontFamily = JakartaSans,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 17.sp,
-                            color = LL2.Text,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                Dates.label(state.selectedMonth),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = LL2.TextMuted,
-                            )
-                            MonthDropdown(state.selectedMonth, state.monthOptions, vm::setMonth)
-                        }
-                        Spacer(Modifier.height(16.dp))
-
-                        if (state.slices.isEmpty()) {
-                            Text(
-                                "No spending recorded yet.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = LL2.TextMuted,
-                            )
-                        } else {
-                            val totalSpend = state.slices.sumOf { it.amountMinor }
-                            // Donut chart with total in center
-                            DonutChart(
-                                values = state.slices.map { it.amountMinor.toFloat() },
-                                colors = state.slices.map { it.color },
-                                diameter = 160.dp,
-                                strokeWidth = 28.dp,
-                            ) {
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text(
-                                        Money.format(totalSpend, state.currency),
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        color = LL2.Text,
-                                        textAlign = TextAlign.Center,
-                                    )
-                                    Text(
-                                        "total",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = LL2.TextMuted,
-                                    )
-                                }
-                            }
-                            Spacer(Modifier.height(20.dp))
-                            // Legend items
-                            Column(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
-                                state.slices.sortedByDescending { it.amountMinor }.forEach { slice ->
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .then(
-                                                slice.categoryId?.let { id ->
-                                                    Modifier.clickable { onCategoryClick(id) }
-                                                } ?: Modifier
-                                            ),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        Surface(
-                                            shape = CircleShape,
-                                            color = slice.color,
-                                            modifier = Modifier.size(10.dp),
-                                        ) {}
-                                        Spacer(Modifier.width(8.dp))
-                                        Text(
-                                            slice.name,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = LL2.Text,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.weight(1f),
-                                        )
-                                        Text(
-                                            Money.format(slice.amountMinor, state.currency),
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = LL2.Text,
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
             // ── Unusual activity (Premium) ──────────────────────────────────────
             if (anomalies.isNotEmpty()) {
                 item { UnusualActivityCard(anomalies, state.currency, onTransactionClick) }
@@ -273,7 +178,6 @@ fun AnalyticsScreen(
                     modifier = Modifier.fillMaxWidth(),
                     shape = LL2.RadiusCard,
                     color = LL2.Surface1,
-                    border = BorderStroke(1.dp, LL2.Outline),
                 ) {
                     Column(Modifier.padding(16.dp)) {
                         Row(
@@ -330,7 +234,6 @@ fun AnalyticsScreen(
                     modifier = Modifier.fillMaxWidth(),
                     shape = LL2.RadiusCard,
                     color = LL2.Surface1,
-                    border = BorderStroke(1.dp, LL2.Outline),
                 ) {
                     Column(Modifier.padding(16.dp)) {
                         Row(
@@ -347,13 +250,12 @@ fun AnalyticsScreen(
                             )
                             TextButton(onClick = onViewAllMerchants) {
                                 Text(
-                                    "View All",
+                                    "See all",
                                     color = LL2.Primary,
                                     style = MaterialTheme.typography.labelMedium,
                                 )
                             }
                         }
-                        Spacer(Modifier.height(12.dp))
                         if (state.topMerchants.isEmpty()) {
                             Text(
                                 "No merchants yet.",
@@ -361,24 +263,17 @@ fun AnalyticsScreen(
                                 color = LL2.TextMuted,
                             )
                         } else {
-                            // Merchant cards in a 2-column grid
-                            val merchantChunks = state.topMerchants.chunked(2)
-                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                merchantChunks.forEach { pair ->
-                                    Row(
-                                        Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                    ) {
-                                        pair.forEach { merchant ->
-                                            MerchantCard(
-                                                merchant = merchant,
-                                                currency = state.currency,
-                                                modifier = Modifier.weight(1f),
-                                                onClick = { onMerchantClick(merchant.name) },
-                                            )
-                                        }
-                                        if (pair.size == 1) Spacer(Modifier.weight(1f))
-                                    }
+                            state.topMerchants.forEachIndexed { i, merchant ->
+                                if (i > 0) HorizontalDivider(color = LL2.Outline)
+                                Row(
+                                    Modifier.fillMaxWidth().clickable { onMerchantClick(merchant.name) }.padding(vertical = 13.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    Text(
+                                        merchant.name, color = LL2.Text, fontSize = 15.sp, maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
+                                    )
+                                    Text(Money.whole(merchant.amountMinor, state.currency), color = LL2.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                                 }
                             }
                         }
@@ -394,7 +289,6 @@ fun AnalyticsScreen(
                     modifier = Modifier.fillMaxWidth(),
                     shape = LL2.RadiusCard,
                     color = LL2.Surface1,
-                    border = BorderStroke(1.dp, LL2.Outline),
                 ) {
                     Column(Modifier.padding(16.dp)) {
                         Row(
@@ -418,14 +312,13 @@ fun AnalyticsScreen(
                             }
                             Column(horizontalAlignment = Alignment.End) {
                                 Text(
-                                    "TOTAL INCOME",
+                                    "Total",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = LL2.TextMuted,
-                                    letterSpacing = 0.5.sp,
                                 )
                                 val totalIncome = state.months.sumOf { it.creditMinor }
                                 Text(
-                                    Money.format(totalIncome, state.currency),
+                                    Money.whole(totalIncome, state.currency),
                                     style = MaterialTheme.typography.headlineMedium,
                                     color = SpendVaultTheme.colors.credit,
                                     fontWeight = FontWeight.Bold,
@@ -436,7 +329,7 @@ fun AnalyticsScreen(
                         GroupedBarChart(
                             labels = state.months.map { it.label },
                             series1 = state.months.map { it.creditMinor.toFloat() },
-                            series2 = state.months.map { 0f },
+                            series2 = emptyList(),
                             color1 = SpendVaultTheme.colors.credit,
                             color2 = Color.Transparent,
                             modifier = Modifier.fillMaxWidth(),
@@ -465,13 +358,12 @@ fun AnalyticsScreen(
                 }
             }
 
-            // Income sources donut chart + breakdown
+            // Income sources
             item {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = LL2.RadiusCard,
                     color = LL2.Surface1,
-                    border = BorderStroke(1.dp, LL2.Outline),
                 ) {
                     Column(Modifier.padding(16.dp)) {
                         Row(
@@ -496,43 +388,7 @@ fun AnalyticsScreen(
                                 color = LL2.TextMuted,
                             )
                         } else {
-                            val totalIncome = state.incomeSlices.sumOf { it.amountMinor }
-                            Row(
-                                Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(24.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                DonutChart(
-                                    values = state.incomeSlices.map { it.amountMinor.toFloat() },
-                                    colors = state.incomeSlices.map { it.color },
-                                    diameter = 140.dp,
-                                    strokeWidth = 24.dp,
-                                ) {
-                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Text(
-                                            Money.format(totalIncome, state.currency),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            fontWeight = FontWeight.Bold,
-                                            color = LL2.Text,
-                                            textAlign = TextAlign.Center,
-                                        )
-                                        Text(
-                                            "total",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = LL2.TextMuted,
-                                        )
-                                    }
-                                }
-                                Column(
-                                    modifier = Modifier.weight(1f),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    state.incomeSlices.take(5).forEach { slice ->
-                                        val pct = if (totalIncome > 0) (slice.amountMinor * 100f / totalIncome) else 0f
-                                        IncomeSourceRow(slice, pct, state.currency)
-                                    }
-                                }
-                            }
+                            SliceBars(state.incomeSlices, state.currency)
                         }
                     }
                 }
@@ -544,7 +400,6 @@ fun AnalyticsScreen(
                     modifier = Modifier.fillMaxWidth(),
                     shape = LL2.RadiusCard,
                     color = LL2.Surface1,
-                    border = BorderStroke(1.dp, LL2.Outline),
                 ) {
                     Column(Modifier.padding(16.dp)) {
                         Text(
@@ -601,7 +456,6 @@ private fun AnalyticsTabRow(
         modifier = Modifier.fillMaxWidth(),
         shape = LL2.RadiusChip,
         color = LL2.Surface1,
-        border = BorderStroke(1.dp, LL2.Outline),
     ) {
         Row(
             modifier = Modifier.padding(4.dp),
@@ -632,26 +486,32 @@ private fun AnalyticsTabRow(
 
 // ── Income tab sub-components ────────────────────────────────────────────────
 
+/** Categories by amount as bars over one scale; the largest carries the accent, the rest stay quiet. */
 @Composable
-private fun IncomeSourceRow(slice: CategorySlice, percentage: Float, currency: String) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Surface(shape = CircleShape, color = slice.color, modifier = Modifier.size(8.dp)) {}
-        Text(
-            slice.name,
-            style = MaterialTheme.typography.labelSmall,
-            color = LL2.Text,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        Text(
-            "${percentage.toInt()}%",
-            style = MaterialTheme.typography.labelSmall,
-            color = LL2.TextMuted,
-        )
+private fun SliceBars(slices: List<CategorySlice>, currency: String, onClick: ((Long) -> Unit)? = null) {
+    val sorted = slices.sortedByDescending { it.amountMinor }
+    val max = sorted.first().amountMinor.coerceAtLeast(1L)
+    val total = sorted.sumOf { it.amountMinor }.coerceAtLeast(1L)
+    Column {
+        sorted.forEachIndexed { i, slice ->
+            val id = slice.categoryId
+            Column(
+                Modifier.fillMaxWidth()
+                    .then(if (id != null && onClick != null) Modifier.clickable { onClick(id) } else Modifier)
+                    .padding(vertical = 9.dp),
+                verticalArrangement = Arrangement.spacedBy(7.dp),
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        slice.name, color = LL2.Text, fontSize = 14.sp, maxLines = 1,
+                        overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
+                    )
+                    Text("${slice.amountMinor * 100 / total}%", color = LL2.TextMuted, fontSize = 13.sp)
+                    Text(Money.whole(slice.amountMinor, currency), color = LL2.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                }
+                ShareBar(slice.amountMinor.toFloat() / max, if (i == 0) LL2.Primary else LL2.Bar, height = 8.dp)
+            }
+        }
     }
 }
 
@@ -687,7 +547,7 @@ private fun SavingsRateRow(
         Column(modifier = Modifier.weight(1f)) {
             if (hasIncome) {
                 Text(
-                    "Income ${Money.format(incomeMinor, currency)}  ·  Spend ${Money.format(spendMinor, currency)}",
+                    "In ${Money.whole(incomeMinor, currency)} · Spent ${Money.whole(spendMinor, currency)}",
                     style = MaterialTheme.typography.labelSmall,
                     color = LL2.TextMuted,
                     maxLines = 1,
@@ -704,56 +564,6 @@ private fun SavingsRateRow(
             fontWeight = FontWeight.Bold,
             color = rateColor,
         )
-    }
-}
-
-// ── Merchant card (grid layout) ──────────────────────────────────────────────
-
-@Composable
-private fun MerchantCard(
-    merchant: CategorySlice,
-    currency: String,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit = {},
-) {
-    Surface(
-        modifier = modifier.clickable(onClick = onClick),
-        shape = RoundedCornerShape(12.dp),
-        color = LL2.Surface2,
-        border = BorderStroke(1.dp, LL2.Outline),
-    ) {
-        Column(
-            modifier = Modifier.padding(12.dp),
-        ) {
-            // Merchant icon
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = merchant.color.copy(alpha = 0.15f),
-                border = BorderStroke(0.5.dp, merchant.color.copy(alpha = 0.2f)),
-                modifier = Modifier.size(44.dp),
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Text("🏪", style = MaterialTheme.typography.titleMedium)
-                }
-            }
-            Spacer(Modifier.height(10.dp))
-            // Merchant name
-            Text(
-                merchant.name,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold,
-                color = LL2.Text,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.height(2.dp))
-            // Category label
-            Text(
-Money.format(merchant.amountMinor, currency),
-                style = MaterialTheme.typography.bodyMedium,
-                color = LL2.Text,
-            )
-        }
     }
 }
 
@@ -795,10 +605,10 @@ private fun ComparisonRow(
     currency: String,
     onCategoryClick: (Long) -> Unit,
 ) {
-    // Spending going down is good → green; going up → red. Zero delta is neutral.
+    // Spending less is good news, so it is green; more stays plain ink.
     val deltaColor = when {
         row.deltaMinor < 0 -> SpendVaultTheme.colors.credit
-        row.deltaMinor > 0 -> SpendVaultTheme.colors.debit
+        row.deltaMinor > 0 -> LL2.Text
         else -> LL2.TextMuted
     }
     val deltaPrefix = if (row.deltaMinor > 0) "+" else ""
@@ -823,21 +633,21 @@ private fun ComparisonRow(
             )
         }
         Text(
-            Money.format(row.amountAMinor, currency),
+            Money.whole(row.amountAMinor, currency),
             style = MaterialTheme.typography.bodySmall,
             color = LL2.TextMuted,
             textAlign = TextAlign.End,
             modifier = Modifier.weight(1f),
         )
         Text(
-            Money.format(row.amountBMinor, currency),
+            Money.whole(row.amountBMinor, currency),
             style = MaterialTheme.typography.bodySmall,
             color = LL2.Text,
             textAlign = TextAlign.End,
             modifier = Modifier.weight(1f),
         )
         Text(
-            "$deltaPrefix${Money.format(row.deltaMinor, currency)}$pctText",
+            "$deltaPrefix${Money.whole(row.deltaMinor, currency)}$pctText",
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.SemiBold,
             color = deltaColor,
@@ -857,15 +667,14 @@ private fun UnusualActivityCard(
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = LL2.RadiusCard,
         color = LL2.Surface1,
-        border = BorderStroke(1.dp, SpendVaultTheme.colors.debit.copy(alpha = 0.2f)),
     ) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.Warning, contentDescription = null, tint = SpendVaultTheme.colors.debit, modifier = Modifier.size(16.dp))
+                Icon(Icons.Filled.Warning, contentDescription = null, tint = LL2.Warning, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("UNUSUAL ACTIVITY", style = MaterialTheme.typography.labelSmall, color = SpendVaultTheme.colors.debit, letterSpacing = 0.8.sp)
+                Text("Unusual activity", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = LL2.Warning)
             }
             Spacer(Modifier.height(4.dp))
             rows.forEachIndexed { i, row ->
@@ -884,7 +693,7 @@ private fun UnusualActivityCard(
                         Money.format(row.txn.amountBaseMinor, currency),
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Bold,
-                        color = SpendVaultTheme.colors.debit,
+                        color = LL2.Text,
                     )
                 }
                 if (i < rows.size - 1) {

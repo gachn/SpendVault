@@ -46,6 +46,8 @@ class MerchantParsingTest {
         assertEquals("amazon", MerchantNormalizer.key("AMAZON PAY INDIA"))
         assertEquals("Starbucks", MerchantNormalizer.display("STARBUCKS"))
         assertEquals("John Doe", MerchantNormalizer.display("john.doe"))
+        assertEquals("Netflix", MerchantNormalizer.display("NETFLIX Via UPI Autopay Mandate"))
+        assertEquals(MerchantNormalizer.key("NETFLIX"), MerchantNormalizer.key("NETFLIX via UPI Autopay mandate"))
     }
 
     @Test
@@ -53,6 +55,13 @@ class MerchantParsingTest {
         assertEquals("Swiggy", MerchantDictionary.lookup(MerchantNormalizer.key("swiggystores@hdfcbank")))
         assertEquals("Amazon", MerchantDictionary.lookup(MerchantNormalizer.key("AMAZON PAY INDIA")))
         assertNull(MerchantDictionary.lookup("zzzunknownmerchant"))
+    }
+
+    @Test
+    fun `upi app wording is not part of the name`() {
+        assertEquals("Asha Menon", MerchantNormalizer.display("ASHA MENON Via UPI App"))
+        assertEquals(MerchantNormalizer.key("ASHA RAO"), MerchantNormalizer.key("Asha Rao From UPI App"))
+        assertEquals("Nykaa", MerchantDictionary.lookup(MerchantNormalizer.key("FSN Ecommerce Ventures")))
     }
 
     @Test

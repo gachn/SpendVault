@@ -67,7 +67,12 @@ data class CompiledPattern(
     val sender: Regex?,
 )
 
-data class MatchResult(val patternId: Long, val transaction: ParsedTransaction)
+/** [read] is set when a known bank layout was recognised, in which case its fields are exact. */
+data class MatchResult(
+    val patternId: Long,
+    val transaction: ParsedTransaction,
+    val read: online.velozen.spendvault.parser.BankRead? = null,
+)
 
 /** A pattern produced by a [online.velozen.spendvault.ai.PatternGenerator], before validation/persistence. */
 data class GeneratedPattern(

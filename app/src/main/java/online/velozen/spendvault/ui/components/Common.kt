@@ -1,6 +1,5 @@
 package online.velozen.spendvault.ui.components
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -82,8 +81,8 @@ fun TransactionRow(
     val logoEmoji = merchantEmojis[txn.counterparty] ?: category?.icon ?: "💳"
     val isDebit = txn.direction == "DEBIT"
     val primaryCurrency = LocalPrimaryCurrency.current
-    val amountAlpha = if (txn.excludedFromExpense) 0.4f else 1f
-    val amountColor = if (isDebit) SpendVaultTheme.colors.debit else SpendVaultTheme.colors.credit
+    val amountColor = if (txn.excludedFromExpense) MaterialTheme.colorScheme.onSurfaceVariant
+        else if (isDebit) MaterialTheme.colorScheme.onSurface else SpendVaultTheme.colors.credit
 
     Row(
         modifier = modifier
@@ -92,17 +91,11 @@ fun TransactionRow(
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Icon circle
-        // LL2: 44dp tile tinted red (debit) / green (credit) so direction never relies on colour alone
-        // — the amount also carries a sign (SPEC §7).
-        val iconBg = if (isDebit) online.velozen.spendvault.ui.theme.LL2.DebitBg else online.velozen.spendvault.ui.theme.LL2.CreditBg
-        val iconBorder = Color.Transparent
-
+        // Money out is plain ink and money in is green; the amount's sign says the same without colour.
         Surface(
             shape = RoundedCornerShape(12.dp),
-            color = iconBg,
-            border = BorderStroke(1.dp, iconBorder),
-            modifier = Modifier.size(44.dp),
+            color = if (isDebit) online.velozen.spendvault.ui.theme.LL2.Surface2 else online.velozen.spendvault.ui.theme.LL2.CreditBg,
+            modifier = Modifier.size(40.dp),
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Text(logoEmoji, style = MaterialTheme.typography.titleMedium)
@@ -127,52 +120,18 @@ fun TransactionRow(
                 if (!txn.note.isNullOrBlank()) Text("  📝", style = MaterialTheme.typography.labelMedium)
                 if (!txn.receiptUri.isNullOrBlank()) Text("  📎", style = MaterialTheme.typography.labelMedium)
             }
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (category != null) {
-                    val chipColor = if (isDebit)
-                        MaterialTheme.colorScheme.surfaceContainerHigh
-                    else
-                        MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
-                    val chipTextColor = if (isDebit)
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    else
-                        MaterialTheme.colorScheme.primary
-                    Surface(
-                        shape = RoundedCornerShape(24.dp),
-                        color = chipColor,
-                        border = BorderStroke(1.dp, online.velozen.spendvault.ui.theme.LL2.Outline),
-                    ) {
-                        Text(
-                            category.name,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = chipTextColor,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                        )
-                    }
-                }
-                if (txn.channel == online.velozen.spendvault.data.db.TransactionChannel.MANUAL) {
-                    Surface(
-                        shape = RoundedCornerShape(24.dp),
-                        color = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.15f),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.3f)),
-                    ) {
-                        Text(
-                            "✍ Manual",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.tertiary,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                        )
-                    }
-                }
-                Text(
+            // One line: the date leads, so a long category name can never push it out or wrap it.
+            Text(
+                listOfNotNull(
                     Dates.day(txn.occurredAt),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                )
-            }
+                    category?.name,
+                    "Manual".takeIf { txn.channel == online.velozen.spendvault.data.db.TransactionChannel.MANUAL },
+                ).joinToString(" · "),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
 
         // Amount column
@@ -180,7 +139,7 @@ fun TransactionRow(
             Text(
                 (if (isDebit) "− " else "+ ") + Money.format(txn.amountMinor, txn.currency),
                 style = MaterialTheme.typography.bodyLarge,
-                color = amountColor.copy(alpha = amountAlpha),
+                color = amountColor,
                 fontWeight = FontWeight.SemiBold,
             )
             if (txn.currency != primaryCurrency && txn.amountBaseMinor > 0) {
@@ -325,7 +284,6 @@ fun MonthDropdown(selected: YearMonth, options: List<YearMonth>, onSelect: (Year
             onClick = { expanded = true },
             shape = RoundedCornerShape(12.dp),
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            border = BorderStroke(1.dp, online.velozen.spendvault.ui.theme.LL2.Outline),
         ) {
             Row(
                 Modifier.padding(start = 12.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),

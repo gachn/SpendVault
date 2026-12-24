@@ -39,6 +39,39 @@ class CreditCardSummaryTest {
     )
 
     @Test
+    fun tipNamesTheBillDueFirstNotTheBiggest() {
+        val cards = listOf(
+            card("AXIS XX9999", billTotal = 30_000_00, due = now + 14 * day, name = "Axis Bank"),
+            card("HSBC XX1234", billTotal = 50_000_00, due = now - 1, paid = 30_000_00, name = "HSBC"),
+        )
+        val tip = online.velozen.spendvault.ui.screens.smartInsight(cards, "INR", now)!!.text
+        assertTrue(tip, tip.contains("HSBC") && tip.contains("20,000"))
+    }
+
+    @Test
+    fun dueTomorrowIsNotToday() {
+        val zone = java.time.ZoneId.of("Asia/Kolkata")
+        fun at(s: String) = java.time.LocalDateTime.parse(s).atZone(zone).toInstant().toEpochMilli()
+        val due = at("2026-12-25T00:00")
+        fun days(now: String) = online.velozen.spendvault.ui.util.Dates.daysUntil(due, at(now), zone)
+        assertEquals(1L, days("2026-12-24T14:00"))
+        assertEquals(0L, days("2026-12-25T23:00"))
+        assertEquals(-1L, days("2026-12-26T00:30"))
+    }
+
+    @Test
+    fun partPaymentDoesNotSettleTheBill() {
+        val bill = online.velozen.spendvault.data.db.CardBillEntity(
+            cardKey = "••••1234", totalDueMinor = 50_000_00, statementAt = now, rawSmsId = 1, updatedAt = now,
+        )
+        assertFalse(bill.isFullyPaid)
+        assertFalse(bill.copy(paidAt = now, paidAmountMinor = 30_000_00).isFullyPaid)
+        assertEquals(20_000_00L, bill.copy(paidAt = now, paidAmountMinor = 30_000_00).remainingMinor)
+        assertTrue(bill.copy(paidAt = now, paidAmountMinor = 50_000_00).isFullyPaid)
+        assertTrue(bill.copy(paidAt = now).isFullyPaid)
+    }
+
+    @Test
     fun totalsOutstandingAndPicksEarliestUnpaidDue() {
         val s = CreditCardSummary.from(
             listOf(
@@ -103,5 +136,15 @@ class CreditCardSummaryTest {
         assertEquals(0, s.count)
         assertEquals(0L, s.totalOutstandingMinor)
         assertNull(s.nextDueDate)
+    }
+
+    @Test
+    fun newChargesShowAsUnbilledAndUseUpTheLimit() {
+        val tile = CreditCardSummary.tileOf(
+            card("HDFC XX4410", billTotal = 1_000_00, available = 8_000_00, cycleSpend = 1_000_00), now,
+        )
+        assertEquals(1_000_00L, tile.outstandingMinor)
+        assertEquals(1_000_00L, tile.unbilledMinor)
+        assertEquals(10_000_00L, tile.limitMinor)
     }
 }

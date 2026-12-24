@@ -1,8 +1,10 @@
 package online.velozen.spendvault.ui.messages
 
+import online.velozen.spendvault.ui.theme.SheetBarIcons
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -23,6 +25,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -51,15 +54,22 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -80,12 +90,12 @@ fun ConversationScreen(
     onBack: () -> Unit,
     /** Tap on a transaction bubble (TXN-5) → Transaction Detail. */
     onOpenTransaction: (Long) -> Unit = {},
-    /** Scroll to this message once loaded (link back from Transaction Detail, FIN-3). */
+    /** Open at this message instead of the last one (link back from Transaction Detail, FIN-3). */
     focusMessageId: Long? = null,
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
     val smart by vm.smartBubbles.collectAsStateWithLifecycle()
-    var focusDone by remember(focusMessageId) { mutableStateOf(focusMessageId == null) }
+    val unreadOnOpen by vm.unreadOnOpen.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     var menuOpen by remember { mutableStateOf(false) }
@@ -94,6 +104,8 @@ fun ConversationScreen(
     var sheetFor by remember { mutableStateOf<ThreadItem.Bubble?>(null) }
     var infoFor by remember { mutableStateOf<ThreadItem.Bubble?>(null) }
     val listState = rememberLazyListState()
+    val rows = remember(state.items) { ThreadScroll.newestFirst(state.items) }
+    val openTransaction: (Long) -> Unit = { vm.dismissUnreadOnOpen(); onOpenTransaction(it) }
 
     LaunchedEffect(vm) {
         vm.refreshSims()
@@ -112,17 +124,6 @@ fun ConversationScreen(
                         .onFailure { Toast.makeText(context, "No SMS app found", Toast.LENGTH_LONG).show() }
                 }
             }
-        }
-    }
-    // Newest message is the last item; keep it in view as messages arrive.
-    LaunchedEffect(state.items.size) {
-        if (state.items.isEmpty()) return@LaunchedEffect
-        val focusIndex = if (!focusDone) state.items.indexOfFirst { it is ThreadItem.Bubble && it.message.id == focusMessageId } else -1
-        if (focusIndex >= 0) {
-            focusDone = true
-            listState.scrollToItem(focusIndex)
-        } else {
-            listState.animateScrollToItem(state.items.lastIndex)
         }
     }
 
@@ -152,30 +153,39 @@ fun ConversationScreen(
         },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize().then(Modifier.windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars)))) {
-            LazyColumn(
-                state = listState,
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                items(state.items, key = { it.key }) { item ->
-                    when (item) {
-                        is ThreadItem.DayHeader -> DayChip(item)
-                        is ThreadItem.Bubble -> MessageBubble(
-                            bubble = item,
-                            smart = if (item.outgoing) null else smart[item.message.id],
-                            onOpenTransaction = onOpenTransaction,
-                            onClick = {
-                                val linked = item.message.transactionId
-                                when {
-                                    item.message.status == MessageStatus.FAILED -> vm.retry(item.message)
-                                    linked != null -> onOpenTransaction(linked)
-                                }
-                            },
-                            onLongClick = { sheetFor = item },
-                        )
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                KeepThreadPosition(listState, rows, focusMessageId)
+                // Reversed, so the list starts out on the last message and stays on it when the keyboard opens.
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    reverseLayout = true,
+                    verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.Bottom),
+                ) {
+                    items(rows, key = { it.key }) { item ->
+                        when (item) {
+                            is ThreadItem.DayHeader -> DayChip(item)
+                            is ThreadItem.Bubble -> MessageBubble(
+                                bubble = item,
+                                smart = if (item.outgoing) null else smart[item.message.id],
+                                onOpenTransaction = openTransaction,
+                                onClick = {
+                                    val linked = item.message.transactionId
+                                    when {
+                                        item.message.status == MessageStatus.FAILED -> {
+                                            vm.retry(item.message)
+                                            listState.requestScrollToItem(0)
+                                        }
+                                        linked != null -> openTransaction(linked)
+                                    }
+                                },
+                                onLongClick = { sheetFor = item },
+                            )
+                        }
                     }
                 }
+                UnreadPill(unreadOnOpen, Modifier.align(Alignment.TopCenter).padding(top = 8.dp))
             }
             if (conv?.isBlocked == true) {
                 Text(
@@ -191,7 +201,10 @@ fun ConversationScreen(
                     selectedSubId = state.selectedSubId,
                     onDraftChange = vm::onDraftChange,
                     onSelectSim = vm::selectSim,
-                    onSend = vm::send,
+                    onSend = {
+                        vm.send()
+                        listState.requestScrollToItem(0)
+                    },
                 )
             } else {
                 Text(
@@ -207,6 +220,7 @@ fun ConversationScreen(
     sheetFor?.let { bubble ->
         val msg = bubble.message
         ModalBottomSheet(onDismissRequest = { sheetFor = null }, containerColor = LL2.Surface1, shape = LL2.RadiusSheet) {
+            SheetBarIcons()
             Column(Modifier.padding(bottom = 24.dp)) {
                 SheetAction(Icons.Filled.ContentCopy, "Copy text") { vm.copy(msg); sheetFor = null }
                 SheetAction(if (msg.isStarred) Icons.Filled.StarBorder else Icons.Filled.Star, if (msg.isStarred) "Unstar" else "Star") {
@@ -219,6 +233,7 @@ fun ConversationScreen(
     }
     if (moving) {
         ModalBottomSheet(onDismissRequest = { moving = false }, containerColor = LL2.Surface1, shape = LL2.RadiusSheet) {
+            SheetBarIcons()
             Column(Modifier.padding(bottom = 24.dp)) {
                 Text("Always show this sender in…", color = LL2.TextMuted, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
                 MOVABLE_CATEGORIES.forEach { cat ->
@@ -256,6 +271,62 @@ fun ConversationScreen(
     }
 }
 
+/**
+ * Keeps the reader's place in the reversed list without ever animating (see [ThreadScroll]). Must be
+ * composed next to the LazyColumn: the side effect then runs before the new [rows] are measured,
+ * while [listState] still holds the old position.
+ */
+@Composable
+private fun KeepThreadPosition(listState: LazyListState, rows: List<ThreadItem>, focusMessageId: Long?) {
+    // Saved, so coming back from Transaction Detail or rotating doesn't jump to the focus again.
+    var focusDone by rememberSaveable(focusMessageId) { mutableStateOf(focusMessageId == null) }
+    var newestKey by rememberSaveable { mutableStateOf<String?>(null) }
+    val bottomSlop = with(LocalDensity.current) { 24.dp.roundToPx() }
+    SideEffect {
+        val newest = rows.firstOrNull()?.key ?: return@SideEffect
+        if (!focusDone) {
+            focusDone = true
+            ThreadScroll.rowOf(rows, focusMessageId)?.let { listState.requestScrollToItem(it) }
+        } else if (newest != newestKey) {
+            val offset = listState.firstVisibleItemScrollOffset
+            ThreadScroll.rowAfterArrival(
+                rows = rows,
+                lastNewestKey = newestKey,
+                row = listState.firstVisibleItemIndex,
+                offset = offset,
+                bottomSlop = bottomSlop,
+                laidOut = listState.layoutInfo.totalItemsCount > 0,
+            )?.let { row -> listState.requestScrollToItem(row, if (row == 0) 0 else offset) }
+        }
+        newestKey = newest
+    }
+}
+
+/** "3 unread" toast over the top of the thread; [count] 0 fades it out. */
+@Composable
+private fun UnreadPill(count: Int, modifier: Modifier = Modifier) {
+    Crossfade(count, modifier, label = "unreadPill") { n ->
+        if (n > 0) {
+            Text(
+                "$n unread",
+                color = LL2.OnPrimary,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier
+                    .semantics {
+                        liveRegion = LiveRegionMode.Polite
+                        contentDescription = unreadDescription(n)
+                    }
+                    .clip(LL2.RadiusChip)
+                    .background(LL2.Primary)
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+            )
+        }
+    }
+}
+
+internal fun unreadDescription(count: Int): String = if (count == 1) "1 unread message" else "$count unread messages"
+
 @Composable
 private fun DayChip(item: ThreadItem.DayHeader) {
     Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
@@ -291,15 +362,19 @@ private fun MessageBubble(
             } else Column(
                 Modifier
                     .clip(shape)
-                    .background(if (out) LL2.Primary.copy(alpha = 0.18f) else LL2.Surface2)
+                    .background(if (out) LL2.BubbleSent else LL2.BubbleReceived)
                     .combinedClickable(onClick = onClick, onLongClick = onLongClick)
                     .padding(horizontal = 12.dp, vertical = 8.dp),
             ) {
                 val amount = bubble.item.txnAmountMinor
                 if (amount != null) {
-                    AmountChip(amount, bubble.item.txnDirection, bubble.item.txnCurrency, Modifier.padding(bottom = 4.dp))
+                    // The chip is translucent; Surface1 under it keeps the amount readable on the bubble.
+                    AmountChip(
+                        amount, bubble.item.txnDirection, bubble.item.txnCurrency,
+                        Modifier.padding(bottom = 4.dp).background(LL2.Surface1, LL2.RadiusChip),
+                    )
                 }
-                Text(msg.body, color = LL2.Text, fontSize = 15.sp)
+                Text(msg.body, color = if (out) LL2.OnBubbleSent else LL2.OnBubbleReceived, fontSize = 15.sp)
             }
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)) {
                 if (msg.isStarred) Icon(Icons.Filled.Star, "Starred", tint = LL2.Warning, modifier = Modifier.size(12.dp))

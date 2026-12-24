@@ -27,11 +27,14 @@ import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Password
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -39,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -46,10 +50,21 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.delay
+import online.velozen.spendvault.SpendVaultApp
+import online.velozen.spendvault.otp.OtpFormat
+import online.velozen.spendvault.ui.otp.CopyPill
+import online.velozen.spendvault.ui.otp.otpChipLabel
 import online.velozen.spendvault.ui.theme.JakartaSans
 import online.velozen.spendvault.ui.theme.LL2
 
-fun toneColor(tone: TxnTone): Color = Color(TxnFormat.colorArgb(tone))
+/** Money out is plain ink, money in green, failed or informational amounts muted. Follows the theme. */
+fun toneColor(tone: TxnTone): Color = when (tone) {
+    TxnTone.DEBIT -> LL2.Text
+    TxnTone.CREDIT -> LL2.Credit
+    TxnTone.NEUTRAL, TxnTone.FAILED -> LL2.TextMuted
+}
 
 fun toneIcon(tone: TxnTone, outcome: TxnOutcome = TxnOutcome.NORMAL): ImageVector = when {
     tone == TxnTone.FAILED -> Icons.Filled.Block
@@ -72,7 +87,7 @@ fun ToneBadge(tone: TxnTone, outcome: TxnOutcome, size: Int = 32) {
 }
 
 /**
- * Inbox row chip (TXN-3): "₹2,340 debited" in red / "₹85,000 credited" in green with an arrow.
+ * Inbox row chip (TXN-3): "₹2,340 debited" in ink / "₹85,000 credited" in green with an arrow.
  * Plain wording, no sign (design review).
  */
 @Composable
@@ -92,7 +107,7 @@ fun InboxTxnChip(
         modifier = modifier
             .clip(LL2.RadiusChip)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .background(fg.copy(alpha = 0.12f))
+            .background(if (tone == TxnTone.DEBIT) LL2.Surface2 else fg.copy(alpha = 0.12f))
             .padding(horizontal = 8.dp, vertical = 2.dp)
             .semantics { contentDescription = text },
         verticalAlignment = Alignment.CenterVertically,
@@ -111,9 +126,43 @@ fun InboxTxnChip(
     }
 }
 
+/**
+ * Inbox row chip for a one-time code (OTP-6), styled like [InboxTxnChip] in the OTP colour. Shows
+ * only "OTP" while codes are behind the biometric lock.
+ */
+@Composable
+fun InboxOtpChip(code: String, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val settingsStore = remember(context) { (context.applicationContext as SpendVaultApp).container.otpSettingsStore }
+    val settings by settingsStore.settings.collectAsStateWithLifecycle()
+    val text = otpChipLabel(code, settings.requireBiometric)
+    Row(
+        modifier = modifier
+            .clip(LL2.RadiusChip)
+            .background(LL2.OtpBg)
+            .padding(horizontal = 8.dp, vertical = 2.dp)
+            .semantics { contentDescription = if (settings.requireBiometric) "One-time code" else "One-time code $text" },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        Icon(Icons.Filled.Password, contentDescription = null, tint = LL2.Otp, modifier = Modifier.size(12.dp))
+        Text(
+            text,
+            color = LL2.Otp,
+            fontFamily = JakartaSans,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 12.sp,
+            maxLines = 1,
+        )
+    }
+}
+
 private val bubbleShape = RoundedCornerShape(18.dp, 18.dp, 18.dp, 4.dp)
 
-/** Shared frame of smart bubbles: card + "View original" raw-SMS expander (TXN-4). */
+/**
+ * Shared frame of smart bubbles: card + "View original" raw-SMS expander (TXN-4). With
+ * [collapseOriginal] off the SMS is always shown instead.
+ */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun SmartFrame(
@@ -121,6 +170,7 @@ private fun SmartFrame(
     accent: Color,
     onClick: (() -> Unit)?,
     onLongClick: () -> Unit,
+    collapseOriginal: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     var showOriginal by rememberSaveable(rawBody) { mutableStateOf(false) }
@@ -134,7 +184,7 @@ private fun SmartFrame(
             .padding(horizontal = 14.dp, vertical = 12.dp),
     ) {
         content()
-        Row(
+        if (collapseOriginal) Row(
             Modifier
                 .padding(top = 8.dp)
                 .clip(LL2.RadiusChip)
@@ -151,7 +201,7 @@ private fun SmartFrame(
             )
             Text(if (showOriginal) "Hide original" else "View original", color = LL2.TextMuted, fontSize = 12.sp)
         }
-        if (showOriginal) {
+        if (showOriginal || !collapseOriginal) {
             Text(rawBody, color = LL2.Text.copy(alpha = 0.85f), fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
         }
     }
@@ -285,6 +335,51 @@ fun BalanceBubble(model: SmartBubble.Balance, rawBody: String, onLongClick: () -
     }
 }
 
+/** One-time code: issuer and purpose, the code with a copy button, and the SMS itself below. */
+@Composable
+fun OtpBubble(model: SmartBubble.Otp, rawBody: String, onLongClick: () -> Unit) {
+    val context = LocalContext.current
+    val container = remember(context) { (context.applicationContext as SpendVaultApp).container }
+    var copied by remember(model.code) { mutableStateOf(false) }
+    LaunchedEffect(copied) {
+        if (copied) {
+            delay(2_000)
+            copied = false
+        }
+    }
+    SmartFrame(rawBody, LL2.Otp, onClick = null, onLongClick = onLongClick, collapseOriginal = false) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.Password, contentDescription = null, tint = LL2.TextMuted, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(listOfNotNull(model.issuer, model.purpose).joinToString(" · "), color = LL2.TextMuted, fontSize = 12.sp)
+        }
+        Row(
+            Modifier
+                .padding(top = 8.dp, bottom = 4.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(LL2.OtpBg)
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                OtpFormat.group(model.code),
+                color = LL2.Otp,
+                fontFamily = JakartaSans,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 24.sp,
+                letterSpacing = 2.sp,
+                maxLines = 1,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            Spacer(Modifier.width(12.dp))
+            CopyPill(copied) {
+                container.otpClipboard.copy(model.code, container.otpSettingsStore.current().clipboardClearSeconds)
+                copied = true
+            }
+        }
+    }
+}
+
 @Composable
 internal fun LabeledValue(label: String, value: String) {
     Column {
@@ -307,6 +402,7 @@ fun SmartBubbleView(
             is SmartBubble.Txn -> TxnBubble(bubble, rawBody, onOpen = { onOpenTransaction(bubble.transactionId) }, onLongClick = onLongClick)
             is SmartBubble.Bill -> BillBubble(bubble, rawBody, onLongClick)
             is SmartBubble.Balance -> BalanceBubble(bubble, rawBody, onLongClick)
+            is SmartBubble.Otp -> OtpBubble(bubble, rawBody, onLongClick)
         }
     }
 }

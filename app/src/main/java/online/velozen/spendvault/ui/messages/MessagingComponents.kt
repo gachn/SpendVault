@@ -90,8 +90,8 @@ fun AmountChip(amountMinor: Long, direction: String?, currency: String?, modifie
     val credit = direction == "CREDIT"
     val debit = direction == "DEBIT"
     if (!credit && !debit) return
-    val fg = if (credit) LL2.Credit else LL2.Debit
-    val bg = if (credit) LL2.CreditBg else LL2.DebitBg
+    val fg = if (credit) LL2.Credit else LL2.Text
+    val bg = if (credit) LL2.CreditBg else LL2.Surface2
     val amount = Money.format(amountMinor, currency ?: "INR")
     val label = if (credit) "Credited" else "Debited"
     Row(

@@ -46,12 +46,12 @@ Use a debug build unless a step says otherwise. Mark each box per device: ✅ pa
 | # | Check | Pixel | Samsung | Xiaomi |
 |---|-------|:-----:|:-------:|:------:|
 | 4.1 | Bank OTP SMS → OTP notification with the code and a Copy action; Copy puts it on the clipboard | | | |
-| 4.2 | Tapping the OTP notification opens the OTPs tab with that code's detail sheet | | | |
-| 4.3 | OTPs tab shows countdown; expired codes grey out and clean up after the configured time | | | |
-| 4.4 | Screenshot / screen recording on the OTPs tab is blocked (FLAG_SECURE), and the app switcher preview is blank | | | |
+| 4.2 | Tapping the OTP notification opens Messages on the OTP chip with that code's detail sheet | | | |
+| 4.3 | Messages → OTP shows active codes on top with a countdown; expired codes disappear from there and clean up after the configured time | | | |
+| 4.4 | Screenshot / screen recording on the OTP chip is blocked (FLAG_SECURE), and the app switcher preview is blank | | | |
 | 4.5 | Settings → OTP settings opens OTP settings directly; Back returns to Settings | | | |
-| 4.6 | Vault biometric lock (if enabled) is asked when opening the OTPs tab | | | |
-| 4.7 | Notification-access OTPs from another app (optional) appear in the vault | | | |
+| 4.6 | OTP biometric lock (if enabled) hides the active codes behind Unlock, and inbox chips show only "OTP" | | | |
+| 4.7 | Notification-access OTPs from another app (optional) appear under Messages → OTP while active | | | |
 
 ## 5. Notification reply
 

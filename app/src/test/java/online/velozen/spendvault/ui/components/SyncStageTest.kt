@@ -27,6 +27,12 @@ class SyncStageTest {
         assertEquals(SyncStage.Reading(120, 9092), SyncStage.from(null, rawTotal = 0, rawUnfinished = 0, scan = 120 to 9092))
     }
 
+    @Test fun `short or finished scans stay hidden`() {
+        assertNull(SyncStage.from(null, rawTotal = 9092, rawUnfinished = 0, scan = 0 to 1))
+        assertNull(SyncStage.from(null, rawTotal = 9092, rawUnfinished = 0, scan = 0 to 0))
+        assertNull(SyncStage.from(null, rawTotal = 9092, rawUnfinished = 0, scan = 9092 to 9092))
+    }
+
     @Test fun `nothing left hides the banner`() {
         assertNull(SyncStage.from(null, rawTotal = 9092, rawUnfinished = 0))
         assertNull(SyncStage.from(null, rawTotal = 0, rawUnfinished = 0))

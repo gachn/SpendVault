@@ -78,7 +78,6 @@ import online.velozen.spendvault.ui.messages.MessagingRoutes
 import online.velozen.spendvault.ui.messages.messagingGraph
 import online.velozen.spendvault.ui.messages.openMessagingLaunch
 import androidx.compose.material.icons.automirrored.filled.Chat
-import androidx.compose.material.icons.filled.Password
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AlertDialog
@@ -155,11 +154,10 @@ import online.velozen.spendvault.ui.viewmodel.TransactionDetailViewModel
 import online.velozen.spendvault.ui.viewmodel.TransactionsViewModel
 import online.velozen.spendvault.work.SmsSyncWorker
 
-// Top-level destinations (SPEC §4.1). The bottom bar shows Messages · OTPs · Finance · Insights;
+// Top-level destinations (SPEC §4.1). The bottom bar shows Messages · Finance · Insights;
 // History, Accounts and Budgets are Finance sub-sections that keep the bar and highlight Finance.
 enum class Dest(val route: String, val label: String, val icon: ImageVector, val tabOf: Dest? = null) {
     Messages(MessagingRoutes.INBOX, "Messages", Icons.AutoMirrored.Filled.Chat),
-    Otps(MessagingRoutes.OTPS,     "OTPs",     Icons.Filled.Password),
     Home("dashboard",     "Finance",  Icons.Filled.AccountBalanceWallet),
     Insights("analytics", "Insights", Icons.Filled.Analytics),
     History("transactions","History", Icons.AutoMirrored.Filled.ReceiptLong, tabOf = Home),
@@ -550,7 +548,7 @@ private fun MainScaffold(
     val nav = rememberNavController()
 
     // Notification tap / sms: intent → thread or compose screen.
-    // OTP notification tap: id handed to the vault, which opens that OTP's detail sheet.
+    // OTP notification tap: id handed to the inbox, which opens that OTP's detail sheet.
     var pendingOtpId by remember { mutableStateOf<Long?>(null) }
     LaunchedEffect(messagingLaunch) {
         val launch = messagingLaunch ?: return@LaunchedEffect
@@ -866,7 +864,7 @@ private fun navigateToTab(nav: androidx.navigation.NavController, dest: Dest) {
 @Composable
 private fun LuminousNavBar(currentRoute: String?, onNavigate: (Dest) -> Unit) {
     NavigationBar(
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.95f),
+        containerColor = LL2.Bg,
         tonalElevation = 0.dp,
     ) {
         Dest.entries.filter { it.tabOf == null }.forEach { dest ->

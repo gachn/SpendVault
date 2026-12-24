@@ -4,10 +4,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -59,6 +61,42 @@ object ThreadGrouping {
     }
 }
 
+/**
+ * Where the conversation list sits. Rows are newest first in a reversed list, so row 0 is the last
+ * message, at the bottom of the screen, and a row's offset is how far it is scrolled below the edge.
+ */
+object ThreadScroll {
+    fun newestFirst(items: List<ThreadItem>): List<ThreadItem> = items.asReversed()
+
+    /** Row of message [messageId], or null when it is not in the thread (any more). */
+    fun rowOf(rows: List<ThreadItem>, messageId: Long?): Int? =
+        rows.indexOfFirst { it is ThreadItem.Bubble && it.message.id == messageId }.takeIf { it >= 0 }
+
+    /**
+     * Row to pin after newer rows were added below the one the reader is at, or null to leave the
+     * list alone. [row] and [offset] are the position before the change, [lastNewestKey] is the
+     * newest row at that time. At the bottom the new message comes into view; anywhere else the
+     * list keeps its place by key, except when it was just restored ([laidOut] = false) and only
+     * remembers a row number.
+     */
+    fun rowAfterArrival(
+        rows: List<ThreadItem>,
+        lastNewestKey: String?,
+        row: Int,
+        offset: Int,
+        bottomSlop: Int,
+        laidOut: Boolean,
+    ): Int? {
+        val added = rows.indexOfFirst { it.key == lastNewestKey }
+        return when {
+            added <= 0 -> null
+            row == 0 && offset <= bottomSlop -> 0
+            laidOut -> null
+            else -> row + added
+        }
+    }
+}
+
 data class ConversationUiState(
     val threadId: Long,
     val title: String = "",
@@ -99,6 +137,10 @@ class ConversationViewModel(
     private val sims = MutableStateFlow(sms.subscriptions())
     private val events = Channel<ConversationEvent>(Channel.BUFFERED)
     val eventFlow: Flow<ConversationEvent> = events.receiveAsFlow()
+
+    private val _unreadOnOpen = MutableStateFlow(0)
+    /** Messages that were unread when the thread was opened; back to 0 after [UNREAD_PILL_MS]. */
+    val unreadOnOpen: StateFlow<Int> = _unreadOnOpen.asStateFlow()
 
     private var lastSeenIncoming = -1L
     /** Set by [markUnread] so the auto-read observer doesn't undo it before the screen closes. */
@@ -146,8 +188,14 @@ class ConversationViewModel(
     init {
         // Opening the thread marks it read; so does any message that arrives while it is open.
         viewModelScope.launch {
+            var opened = false
             store.observeThread(threadId).collect { list ->
-                val newest = list.lastOrNull { it.message.direction == MessageDirection.IN && !it.message.isRead }
+                val unread = list.filter { it.message.direction == MessageDirection.IN && !it.message.isRead }
+                if (!opened) {
+                    opened = true
+                    showUnreadOnOpen(unread.size)
+                }
+                val newest = unread.lastOrNull()
                 if (newest != null && newest.message.id != lastSeenIncoming && !autoReadSuspended) {
                     lastSeenIncoming = newest.message.id
                     store.markRead(threadId)
@@ -155,6 +203,18 @@ class ConversationViewModel(
             }
         }
     }
+
+    private fun showUnreadOnOpen(count: Int) {
+        if (count == 0) return
+        _unreadOnOpen.value = count
+        viewModelScope.launch {
+            delay(UNREAD_PILL_MS)
+            dismissUnreadOnOpen()
+        }
+    }
+
+    /** Also called when the reader leaves for another screen, so the pill isn't back on return. */
+    fun dismissUnreadOnOpen() { _unreadOnOpen.value = 0 }
 
     fun onDraftChange(text: String) { draft.value = text }
 
@@ -224,6 +284,8 @@ class ConversationViewModel(
     }
 
     companion object {
+        const val UNREAD_PILL_MS = 5_000L
+
         /** SIM of the newest message in the thread when it is still active, else the first SIM. */
         fun defaultSub(messages: List<MessageWithTxn>, sims: List<SimInfo>): Int? {
             if (sims.isEmpty()) return null

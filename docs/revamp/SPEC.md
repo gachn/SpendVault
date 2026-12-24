@@ -65,11 +65,10 @@ The app must work in both modes. Mode is re-evaluated on every resume (`RoleMana
 
 ## 4. Information architecture
 
-### 4.1 Bottom navigation (4 tabs)
-1. **Messages** — smart-tab inbox.
-2. **OTPs** — OTP Vault.
-3. **Finance** — money dashboard and all finance sub-screens.
-4. **Insights** — analytics (spending + messaging stats).
+### 4.1 Bottom navigation (3 tabs)
+1. **Messages** — smart-tab inbox; its OTP tab shows the active OTPs on top.
+2. **Finance** — money dashboard and all finance sub-screens.
+3. **Insights** — analytics (spending + messaging stats).
 
 Top app bar: search (global), avatar → Settings.
 
@@ -78,12 +77,11 @@ Top app bar: search (global), avatar → Settings.
 Onboarding → Permissions/Default SMS → (App Lock setup) → Messages
 Messages ─┬─ Conversation (personal)
           ├─ Conversation (bank/merchant, transaction bubbles) → Transaction Detail
+          ├─ OTP tab (active OTPs on top, OTP conversations below) → OTP Detail
           ├─ Compose / New chat
           ├─ Search (messages + transactions + contacts)
           ├─ Archived · Spam & Blocked
           └─ Message actions (pin, mute, archive, block, delete, mark read)
-OTPs ─────┬─ OTP Detail
-          └─ OTP Settings (sources, auto-copy, auto-delete)
 Finance ──┬─ Transactions → Transaction Detail → Split / Edit
           ├─ Bank accounts → Account Detail
           ├─ Credit cards → Card Statement
@@ -93,7 +91,7 @@ Finance ──┬─ Transactions → Transaction Detail → Split / Edit
           ├─ Merchants · Categories · Senders · Patterns
           └─ Manual Entry
 Insights
-Settings ─┬─ General (default SMS app, notifications, OTP settings, spam filter, categories)
+Settings ─┬─ General (default SMS app, notifications, OTP settings (sources, auto-copy, auto-delete), spam filter, categories)
           └─ Privacy & security (app lock, AI parsing, privacy & data sharing, backup & export)
 ```
 
@@ -142,7 +140,7 @@ Priority: **P0** = v2.0 launch, **P1** = v2.1, **P2** = later.
 | OTP-3 | **OTP notification**: high-priority heads-up notification showing code in large type with **Copy** action; copy puts code on clipboard with `ClipDescription.EXTRA_IS_SENSITIVE` so Android hides it in previews. | P0 |
 | OTP-4 | **Auto-copy** setting (off by default): copy OTP to clipboard on arrival and show toast. | P0 |
 | OTP-5 | **OTP from other apps**: optional `NotificationListenerService` reads notifications from user-selected apps (Gmail, Outlook, WhatsApp, Telegram, bank apps) and runs the same OTP detector; never stores non-OTP notification content. | P0 |
-| OTP-6 | **OTP Vault** screen: active OTPs on top with live countdown ring; recent (expired) below, grouped by day; filter by source (SMS / app); tap → copy; long-press → details. | P0 |
+| OTP-6 | **OTP tab in Messages** (no separate bottom tab): active OTPs on top, from SMS and other apps, with live countdown; copy button, tap → details; a card disappears when its OTP expires. OTP conversations below. Outside the tab, a conversation whose newest message has an OTP shows a lavender code chip (plain "OTP" label when biometric is required), and the thread shows the code with a copy action. | P0 |
 | OTP-7 | Security: OTPs never leave device, excluded from backup by default, masked in notification on lock screen (`VISIBILITY_PRIVATE`), auto-delete from vault after 24 h (configurable 1 h–7 d, or never). | P0 |
 | OTP-8 | Fraud hint: when OTP is for a transaction, show amount + merchant and a "Never share this code with anyone who calls you" warning. | P0 |
 | OTP-9 | Optional floating bubble over other apps (`SYSTEM_ALERT_WINDOW`) showing the code. | P2 |
@@ -185,8 +183,8 @@ All existing features remain; screens are re-skinned to the new design and linke
 | ID | Requirement | P |
 |---|---|---|
 | SEC-1 | Database encrypted with SQLCipher (existing); message bodies stored only in encrypted DB, not in plaintext caches. | P0 |
-| SEC-2 | Biometric/device-credential app lock with grace period (existing), now also gating OTP Vault separately (option). | P0 |
-| SEC-3 | `FLAG_SECURE` on OTP Vault and OTP Detail (option, default on). | P0 |
+| SEC-2 | Biometric/device-credential app lock with grace period (existing), now also gating the active OTPs in Messages separately (option). | P0 |
+| SEC-3 | `FLAG_SECURE` on the OTP tab of Messages and OTP Detail (option, default on). | P0 |
 | SEC-4 | Raw message text never leaves the device. Only masked templates (PRIV-1, §5.7) and masked financial SMS for AI (PRIV-2) are sent; personal messages and OTPs are hard-excluded at the call site. | P0 |
 | SEC-5 | Backup excludes OTPs by default; personal messages included only if user opts in. | P0 |
 | SEC-6 | Notification listener ignores everything that does not match OTP detector; nothing persisted otherwise. | P0 |
@@ -233,7 +231,7 @@ Legend: **New** = new screen, **Re-skin** = existing screen restyled, **Merge** 
 | 10 | Archived conversations | Messages | New | (list variant of #4) |
 | 11 | Thread action sheet / message info | Messages | New | (sheet, spec only) |
 | 12 | Notifications (SMS reply, transaction, OTP) | System | New | `Notifications` |
-| 13 | OTP Vault | OTP | New | `OtpVault` |
+| 13 | Messages OTP tab (active OTPs on top) | OTP | New | `OtpVault` |
 | 14 | OTP detail sheet | OTP | New | `OtpDetail` |
 | 15 | OTP heads-up popup | OTP | New | `OtpPopup` |
 | 16 | OTP settings & sources | OTP | New | `OtpSettings` |
@@ -259,28 +257,30 @@ Designs cover screens 1–9, 12–26 (24 artboards). The rest reuse the list / s
 
 ## 7. Design system — "Luminous Ledger 2"
 
-Builds on the existing Luminous Ledger dark system.
+Direction "Night desk" (December 2026). One layout in two palettes, dark and light. Source: `LL2` in `LuminousLedger2.kt`.
 
-| Token | Value | Use |
+| Token | Dark | Light | Use |
+|---|---|---|---|
+| `bg` | `#0F1312` | `#F1F4F2` | App background, nav bar |
+| `surface-1` | `#181E1C` | `#FFFFFF` | Panels, without borders |
+| `surface-2` | `#232B28` | `#E6EBE8` | Tiles, tracks, raised parts |
+| `outline` | `rgba(255,255,255,.10)` | `rgba(15,19,18,.10)` | Hairline dividers only |
+| `text` | `#ECEFEA` | `#121816` | Primary text, money out |
+| `text-muted` | `#9BA7A1` | `#55605B` | Secondary text |
+| `primary` / `credit` | `#6FE3C4` | `#0B7A62` | Actions, active states, money in |
+| `on-primary` | `#04211A` | `#FFFFFF` | Text on primary |
+| `debit` | `#FF7A70` | `#BF2C24` | Problems only: overdue, failed, over budget, delete |
+| `warning` | `#F2B85C` | `#8A5300` | Due soon, budget 80 % |
+| `bar` | `#7E8A84` | `#8A958F` | Chart series other than the highlighted one |
+
+| Other | Value | Use |
 |---|---|---|
-| `bg` | `#131313` | App background |
-| `surface-1` | `#1C1B1B` | Cards, nav bar |
-| `surface-2` | `#232222` | Raised cards, sheets |
-| `outline` | `rgba(255,255,255,0.08)` | Card borders |
-| `text` | `#E5E2E1` | Primary text |
-| `text-muted` | `#A3A3A3` | Secondary text (≥ 7:1 on bg) |
-| `primary` | `#57F1DB` | CTA, active nav, unread |
-| `on-primary` | `#00201C` | Text on primary |
-| `credit` | `#34D399` / bg `rgba(52,211,153,.12)` | Money in |
-| `debit` | `#FF6B6B` / bg `rgba(255,107,107,.12)` | Money out |
-| `otp` | `#D7D6FF` / bg `rgba(215,214,255,.08)` | OTP, AI |
-| `warning` | `#FFC56B` | Due soon, budget 80 % |
 | Display font | Plus Jakarta Sans 700–800 | Titles, amounts, OTP codes |
 | Body font | Inter 400–600 | Everything else |
-| Radius | 12 (chips/tiles), 18 (cards), 24 (sheets) | |
+| Radius | 12 (chips/tiles), 14 (cards), 24 (sheets) | |
 | Touch target | ≥ 44 dp | |
 
-Rules: amounts always carry sign; credit/debit also use icon + label; OTP codes in display font, 4-px letter-spacing, grouped 3+3.
+Rules: transaction amounts always carry a sign; totals and tiles show whole units (`Money.whole`); money out is plain text colour, never red; OTP codes in display font, 4-px letter-spacing, grouped 3+3.
 
 ---
 

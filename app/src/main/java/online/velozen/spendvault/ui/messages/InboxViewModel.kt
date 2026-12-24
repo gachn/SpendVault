@@ -2,6 +2,8 @@ package online.velozen.spendvault.ui.messages
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -14,6 +16,7 @@ import online.velozen.spendvault.data.db.ConversationEntity
 import online.velozen.spendvault.data.db.ConversationWithTxn
 import online.velozen.spendvault.messaging.ConversationStore
 import online.velozen.spendvault.messaging.MessageCategory
+import online.velozen.spendvault.ui.otp.withDetectedOtps
 
 /** Smart-inbox tabs (SPEC INB-3). [category] null = All (everything except spam). */
 enum class InboxTab(val category: String?, val label: String) {
@@ -47,6 +50,8 @@ data class ConversationRow(
     val txnCurrency: String?,
     /** Linked transaction of the newest message; the amount chip opens it. */
     val txnId: Long? = null,
+    /** One-time code in the newest message, highlighted like the amount. */
+    val otpCode: String? = null,
 )
 
 data class TabCount(val tab: InboxTab, val unread: Int)
@@ -89,6 +94,7 @@ object InboxFilter {
             txnDirection = c.txnDirection,
             txnCurrency = c.txnCurrency,
             txnId = c.txnId,
+            otpCode = c.otpCode,
         )
     }
 
@@ -131,6 +137,7 @@ object InboxFilter {
 class InboxViewModel(
     private val store: ConversationStore,
     folder: InboxFolder = InboxFolder.INBOX,
+    otpDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
 
     private val folderFlow = MutableStateFlow(folder)
@@ -141,7 +148,7 @@ class InboxViewModel(
     private var deleteJob: Job? = null
 
     val state: StateFlow<InboxUiState> = combine(
-        store.observeConversations(),
+        store.observeConversations().withDetectedOtps(otpDispatcher),
         folderFlow,
         combine(tab, unreadOnly, ::Pair),
         hidden,

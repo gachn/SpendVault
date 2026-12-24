@@ -11,6 +11,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import online.velozen.spendvault.MainActivity
 import online.velozen.spendvault.SpendVaultApp
+import online.velozen.spendvault.ui.util.Dates
 import online.velozen.spendvault.ui.util.Money
 import online.velozen.spendvault.util.NotificationHelper
 import java.util.concurrent.TimeUnit
@@ -34,8 +35,8 @@ class CardPaymentReminderWorker(
 
         container.cardBillDao.all().forEach { bill ->
             val dueDate = bill.dueDate ?: return@forEach
-            if (bill.paidAt != null) return@forEach
-            val days = (dueDate - now) / 86_400_000L
+            if (bill.isFullyPaid) return@forEach
+            val days = Dates.daysUntil(dueDate, now)
             // Remind from 7 days before the due date through 3 days overdue.
             if (days !in -3L..REMIND_WITHIN_DAYS) return@forEach
 
@@ -57,7 +58,7 @@ class CardPaymentReminderWorker(
             val notification = NotificationCompat.Builder(applicationContext, SpendVaultApp.CHANNEL_BILLS)
                 .setSmallIcon(android.R.drawable.ic_popup_reminder)
                 .setContentTitle("Card payment: $name")
-                .setContentText("${Money.format(bill.totalDueMinor, bill.currency)} $whenText")
+                .setContentText("${Money.format(bill.remainingMinor, bill.currency)} $whenText")
                 .setAutoCancel(true)
                 .setContentIntent(pending)
                 .setPriority(NotificationCompat.PRIORITY_DEFAULT)

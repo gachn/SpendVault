@@ -2,7 +2,7 @@ package online.velozen.spendvault.ui.messages
 
 /**
  * What an incoming Activity intent asks the UI to open: a thread (message notification tap), an
- * OTP in the vault (OTP notification), a transaction (transaction notification) or the composer
+ * OTP on the inbox's OTP tab (OTP notification), a transaction (transaction notification) or the composer
  * (`sms:` / `smsto:` SENDTO / SEND intents, SPEC MSG-2). Pure parsing.
  */
 sealed interface MessagingLaunch {

@@ -44,12 +44,21 @@ class OtpVaultViewModel(
     val otps: StateFlow<List<OtpEntity>> = repository.observeVisible()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    private val openedId = MutableStateFlow<Long?>(null)
+
+    /** The OTP whose detail sheet is open, or null. */
+    val opened: StateFlow<OtpEntity?> = openedId.openedOtp(repository::observe)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
     val settings: StateFlow<OtpSettings> = settingsStore.settings
 
     private val _apps = MutableStateFlow<List<OtpApp>>(emptyList())
     val apps: StateFlow<List<OtpApp>> = _apps.asStateFlow()
 
     private val labels = ConcurrentHashMap<String, String>()
+
+    /** Opens the detail sheet of OTP [id]; null closes it. */
+    fun open(id: Long?) { openedId.value = id }
 
     fun copy(otp: OtpEntity) {
         clipboard.copy(otp.code, settingsStore.current().clipboardClearSeconds)

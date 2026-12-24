@@ -1,5 +1,6 @@
 package online.velozen.spendvault.ui.components
 
+import online.velozen.spendvault.ui.theme.SheetBarIcons
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -136,6 +137,7 @@ fun TransactionDetailSheet(
         shape = online.velozen.spendvault.ui.theme.LL2.RadiusSheet,
         containerColor = online.velozen.spendvault.ui.theme.LL2.Surface1,
     ) {
+        SheetBarIcons()
         Column(
             Modifier
                 .fillMaxWidth()
@@ -155,7 +157,7 @@ fun TransactionDetailSheet(
             Text(
                 (if (isDebit) "-" else "+") + Money.format(current.amountMinor, current.currency),
                 style = MaterialTheme.typography.headlineMedium,
-                color = if (isDebit) SpendVaultTheme.colors.debit else SpendVaultTheme.colors.credit,
+                color = if (isDebit) MaterialTheme.colorScheme.onSurface else SpendVaultTheme.colors.credit,
                 fontWeight = FontWeight.Bold,
             )
             Text(
@@ -172,9 +174,12 @@ fun TransactionDetailSheet(
             if (current.currency != primaryCurrency && current.amountBaseMinor > 0) {
                 DetailLine("In $primaryCurrency", Money.format(current.amountBaseMinor, primaryCurrency))
             }
-            bankName?.let { DetailLine("Bank", it) }
+            bankName?.takeIf { it != accountDisplayName }?.let { DetailLine("Bank", it) }
             if (current.accountKey != "Unknown") {
-                DetailLine("Account", accountDisplayName)
+                DetailLine(
+                    "Account",
+                    if (accountDisplayName == current.accountKey) accountDisplayName else "$accountDisplayName ${current.accountKey}",
+                )
             } else {
                 TextButton(onClick = { showAccountPicker = true }) { Text("Tag with account...") }
             }
@@ -197,7 +202,7 @@ fun TransactionDetailSheet(
                 Switch(
                     checked = !current.excludedFromExpense,
                     onCheckedChange = { checked ->
-                        current = current.copy(excludedFromExpense = !checked)
+                        current = current.copy(excludedFromExpense = !checked, userVerified = true)
                         vm.update(current)
                     },
                 )

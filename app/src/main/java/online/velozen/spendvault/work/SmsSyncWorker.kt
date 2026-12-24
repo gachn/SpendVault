@@ -37,6 +37,17 @@ class SmsSyncWorker(
                     // Finish rows an earlier run left in PENDING (killed mid-parse); the import
                     // above can't, since it skips already-stored messages.
                     container.smsProcessor.resumeStranded()
+                    // Once per parser upgrade, re-read stored history; otherwise only pair up
+                    // card payments and transfers between the user's own accounts.
+                    val parserVersion = online.velozen.spendvault.sms.SmsProcessor.PARSER_VERSION
+                    if (since > 0L && container.settingsStore.historyParserVersion() < parserVersion) {
+                        container.smsProcessor.refreshHistory { done, total ->
+                            setProgress(workDataOf(KEY_DONE to done, KEY_TOTAL to total))
+                        }
+                    } else {
+                        container.smsProcessor.linkMoneyFlows()
+                    }
+                    container.settingsStore.setHistoryParserVersion(parserVersion)
                     // Link the 2.0 message store to freshly imported raw_sms / transactions.
                     runCatching { container.messageRepository.linkFinance() }
                     // Backfill balances on rows parsed before balance enrichment existed, and
@@ -61,7 +72,7 @@ class SmsSyncWorker(
                 val sender = inputData.getString(KEY_SENDER) ?: return Result.success()
                 val body = inputData.getString(KEY_BODY) ?: return Result.success()
                 val ts = inputData.getLong(KEY_TS, System.currentTimeMillis())
-                runCatching { container.smsProcessor.process(SmsMessage(sender, body, ts)) }
+                runCatching { container.smsProcessor.processAndLink(SmsMessage(sender, body, ts)) }
                     .onSuccess { txn ->
                         // Link the stored message (if any) to its raw_sms / transaction rows.
                         runCatching {

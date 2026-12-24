@@ -12,6 +12,7 @@ import online.velozen.spendvault.data.db.MessageDirection
 import online.velozen.spendvault.data.db.MessageEntity
 import online.velozen.spendvault.data.db.MessageKeys
 import online.velozen.spendvault.data.db.MessageStatus
+import online.velozen.spendvault.data.db.OfferMessage
 import online.velozen.spendvault.sms.sync.SyncPlan
 
 /**
@@ -154,6 +155,8 @@ class MessageRepository(
     fun observeConversation(threadId: Long): Flow<ConversationEntity?> = conversationDao.observe(threadId)
 
     fun observeThreadWithTxn(threadId: Long): Flow<List<MessageWithTxn>> = messageDao.observeThreadWithTxn(threadId)
+
+    fun observeOffers(limit: Int): Flow<List<OfferMessage>> = messageDao.observeOffers(limit)
 
     suspend fun getConversation(threadId: Long): ConversationEntity? = conversationDao.get(threadId)
 

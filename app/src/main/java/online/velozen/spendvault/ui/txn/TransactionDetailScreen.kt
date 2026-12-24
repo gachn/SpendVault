@@ -1,5 +1,6 @@
 package online.velozen.spendvault.ui.txn
 
+import online.velozen.spendvault.ui.theme.SheetBarIcons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.clickable
@@ -126,6 +127,7 @@ fun TransactionDetail(
     }
     if (picking) {
         ModalBottomSheet(onDismissRequest = { picking = false }, containerColor = LL2.Surface1, shape = LL2.RadiusSheet) {
+            SheetBarIcons()
             CategoryPicker(
                 categories = state.categories,
                 selectedId = state.model?.categoryId,

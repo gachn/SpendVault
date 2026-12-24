@@ -1,8 +1,6 @@
 package online.velozen.spendvault.ui.components
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -65,7 +63,7 @@ fun TabHeader(
         )
         actions()
         Box(
-            Modifier.size(LL2.TouchTarget).clip(CircleShape).background(AvatarBg)
+            Modifier.size(LL2.TouchTarget).clip(CircleShape).background(LL2.Primary.copy(alpha = 0.16f))
                 .clickable(role = Role.Button, onClickLabel = "Open settings", onClick = onOpenSettings),
             contentAlignment = Alignment.Center,
         ) {
@@ -74,12 +72,11 @@ fun TabHeader(
     }
 }
 
-/** Round outlined action button for [TabHeader]. */
+/** Round action button for [TabHeader]. */
 @Composable
 fun HeaderAction(icon: ImageVector, contentDescription: String, onClick: () -> Unit) {
     Box(
         Modifier.size(LL2.TouchTarget).clip(CircleShape).background(LL2.Surface1)
-            .border(BorderStroke(1.dp, LL2.Outline), CircleShape)
             .clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -136,5 +133,3 @@ fun SubScreenHeader(
         actions()
     }
 }
-
-private val AvatarBg = Color(0xFF2D3B39)

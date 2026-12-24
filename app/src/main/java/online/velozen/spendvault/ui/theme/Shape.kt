@@ -11,6 +11,6 @@ val SpendLensShapes = Shapes(
     extraSmall = RoundedCornerShape(4.dp), // sm
     small = RoundedCornerShape(8.dp),      // DEFAULT
     medium = RoundedCornerShape(12.dp),    // LL2 chips/tiles
-    large = RoundedCornerShape(18.dp),     // LL2 cards
+    large = RoundedCornerShape(14.dp),     // LL2 cards
     extraLarge = RoundedCornerShape(24.dp) // xl
 )
